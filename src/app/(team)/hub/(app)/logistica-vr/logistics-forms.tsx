@@ -6,7 +6,7 @@ import { useCloseOnSuccess } from "@/components/team/closing-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { INCIDENT_DESCRIPTION_MAX_LENGTH } from "@/domain/logistics";
+import { INCIDENT_DESCRIPTION_MAX_LENGTH, TRACKING_MAX_LENGTH } from "@/domain/logistics";
 import {
   assignDeviceAction,
   closeAssignmentAction,
@@ -16,6 +16,7 @@ import {
   removeDeviceAction,
   resolveIncidentAction,
   setDeviceStatusAction,
+  setTrackingAction,
   updateDeviceAction,
   type LogisticsState,
 } from "./actions";
@@ -301,6 +302,71 @@ export function MilestoneForm({
       <div className="w-full">
         <ErrorLine state={state} errors={labels.errors} />
       </div>
+    </form>
+  );
+}
+
+/**
+ * The courier references of an assignment (D-154): the parcel going out and the
+ * return label packed with it. Both are saved together; an empty one clears it.
+ */
+export function TrackingForm({
+  assignmentId,
+  shipmentTracking,
+  returnTracking,
+  labels,
+}: {
+  assignmentId: string;
+  shipmentTracking: string | null;
+  returnTracking: string | null;
+  labels: LogLabels & { shipment: string; return: string; help: string; saved: string };
+}) {
+  const [state, action, pending] = useActionState(setTrackingAction, initial);
+  return (
+    <form action={action} className="space-y-2">
+      <input type="hidden" name="assignmentId" value={assignmentId} />
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor={`trk-out-${assignmentId}`} className="text-xs">
+            {labels.shipment}
+          </Label>
+          <Input
+            id={`trk-out-${assignmentId}`}
+            name="shipmentTracking"
+            defaultValue={shipmentTracking ?? ""}
+            maxLength={TRACKING_MAX_LENGTH}
+            autoComplete="off"
+            spellCheck={false}
+            data-numeric
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={`trk-back-${assignmentId}`} className="text-xs">
+            {labels.return}
+          </Label>
+          <Input
+            id={`trk-back-${assignmentId}`}
+            name="returnTracking"
+            defaultValue={returnTracking ?? ""}
+            maxLength={TRACKING_MAX_LENGTH}
+            autoComplete="off"
+            spellCheck={false}
+            data-numeric
+          />
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">{labels.help}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" size="sm" variant="outline" className="rounded-lg" disabled={pending}>
+          {pending ? labels.submitting : labels.submit}
+        </Button>
+        {state.ok ? (
+          <span role="status" className="text-xs text-[var(--status-success-fg)]">
+            {labels.saved}
+          </span>
+        ) : null}
+      </div>
+      <ErrorLine state={state} errors={labels.errors} />
     </form>
   );
 }

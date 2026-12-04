@@ -338,7 +338,7 @@
     "addReason": "Añadir motivo",
     "consentType": {
       "DIGITAL": "Digital (plataforma de screening)",
-      "PHYSICAL": "Presencial (firmado en la visita inicial)"
+      "PHYSICAL": "En papel (llega con las gafas y vuelve firmado con ellas)"
     },
     "consentMissing": "Falta registrar el consentimiento: {types}.",
     "filterEnrollment": "Filtrar por estado de inclusión",
@@ -354,7 +354,7 @@
       "scopes": "Autoriza además:",
       "undo": "Deshacer",
       "notThisArm": "Su grupo no firma consentimiento físico.",
-      "unallocated": "Se firma en persona si su grupo lo requiere. Aún no tiene grupo asignado."
+      "unallocated": "Se firma en papel si su grupo lo requiere. Aún no tiene grupo asignado."
     },
     "residenceCountry": {
       "empty": "Sin indicar",
@@ -413,22 +413,22 @@
     },
     "visits": {
       "count": "{done} de {total} con fecha",
-      "when": "Fecha de la visita",
-      "saved": "Visita guardada.",
+      "when": "Fecha de la sesión",
+      "saved": "Fecha guardada.",
       "help": "Sesión individual: cada participante tiene su propia fecha.",
-      "helpDelivery": "Visita individual en la que se entregan las gafas. La entrega se registra en Logística VR.",
-      "helpPickup": "Visita individual en la que se recogen las gafas. La devolución se registra en Logística VR.",
+      "helpDelivery": "Sesión individual por videollamada. Antes se envían las gafas por mensajería, con la etiqueta de devolución: el envío se registra en Logística VR.",
+      "helpPickup": "Sesión individual tras la cual la mensajería recoge las gafas en casa de la persona, con la etiqueta de devolución prepagada y el consentimiento firmado en la caja. La devolución se registra en Logística VR.",
       "noMembers": "La cohorte todavía no tiene participantes.",
       "error": {
         "invalid": "La fecha no es válida.",
         "notIndividual": "Esta sesión es de grupo: se programa una sola vez para toda la cohorte.",
         "notMember": "Esa persona ya no está en la cohorte.",
-        "notBooked": "Esta visita aún no tiene fecha.",
+        "notBooked": "Esta sesión aún no tiene fecha.",
         "notConfigured": "Esta sesión no recoge cuestionario.",
-        "hasRecord": "Esta visita ya tiene el cuestionario marcado. Desmárcalo antes de quitar la fecha."
+        "hasRecord": "Esta sesión ya tiene el cuestionario marcado. Desmárcalo antes de quitar la fecha."
       },
-      "questionnaire": "Cuestionario recogido en persona",
-      "questionnaireNeedsDate": "Reserva primero la fecha de la visita."
+      "questionnaire": "Cuestionario completado",
+      "questionnaireNeedsDate": "Reserva primero la fecha de la sesión."
     },
     "subtitle": "Grupos de participantes que realizan el programa juntos.",
     "scopedNotice": "Ves únicamente las cohortes que facilitas.",
@@ -911,7 +911,7 @@
     }
   },
   "care": {
-    "title": "Visita inicial y responsables",
+    "title": "Sesión inicial y responsables",
     "responsibles": "Responsables",
     "role": {
       "INITIAL_SESSION": "Sesión inicial",
@@ -924,8 +924,8 @@
     "person": "Persona",
     "noCandidates": "No hay personal disponible en este estudio.",
     "noVisibilityNote": "Ser responsable de una persona no amplía lo que se puede ver en la aplicación: es una asignación de trabajo.",
-    "visit": "Visita inicial",
-    "noVisits": "Todavía no hay ninguna visita registrada.",
+    "visit": "Sesión inicial",
+    "noVisits": "Todavía no hay ninguna sesión inicial registrada.",
     "recordVisit": "Registrar resultado",
     "saveNotes": "Guardar notas",
     "location": "Lugar",
@@ -944,7 +944,7 @@
       "CANCELLED": "Cancelada"
     },
     "error": {
-      "visitAlreadyOpen": "Ya hay una visita programada para esta persona.",
+      "visitAlreadyOpen": "Ya hay una sesión inicial programada para esta persona.",
       "notesTooLong": "Las notas superan el máximo permitido."
     },
     "bookOnCard": "La fecha se reserva en la tarjeta de la persona, dentro de su cohorte."
@@ -955,10 +955,10 @@
     "SCHEDULE_SCREENING": "Programar evaluación",
     "RECORD_ALLOCATION": "Registrar asignación de grupo",
     "ASSIGN_COHORT": "Asignar a una cohorte",
-    "RECORD_PHYSICAL_CONSENT": "Registrar consentimiento presencial",
-    "SCHEDULE_INITIAL_VISIT": "Programar visita inicial",
-    "ASSIGN_INITIAL_RESPONSIBLE": "Asignar responsable de la visita",
-    "COMPLETE_INITIAL_VISIT": "Registrar resultado de la visita",
+    "RECORD_PHYSICAL_CONSENT": "Registrar consentimiento en papel",
+    "SCHEDULE_INITIAL_VISIT": "Programar sesión inicial",
+    "ASSIGN_INITIAL_RESPONSIBLE": "Asignar responsable de la sesión inicial",
+    "COMPLETE_INITIAL_VISIT": "Registrar resultado de la sesión inicial",
     "IN_FOLLOW_UP": "En seguimiento",
     "NONE": "Sin pendientes"
   },
@@ -1015,9 +1015,9 @@
       "device__updated": "Equipo editado",
       "device__deleted": "Equipo eliminado del inventario",
       "device__deactivated": "Equipo retirado del inventario",
-      "visit__scheduled": "Visita individual programada",
-      "visit__rescheduled": "Visita individual cambiada de fecha",
-      "visit__cleared": "Fecha de visita individual quitada",
+      "visit__scheduled": "Sesión individual programada",
+      "visit__rescheduled": "Sesión individual cambiada de fecha",
+      "visit__cleared": "Fecha de sesión individual quitada",
       "cohort_plan__added": "Mensaje añadido al plan de la cohorte",
       "cohort_plan__rescheduled": "Mensaje del plan cambiado de fecha",
       "cohort_plan__removed": "Mensaje quitado del plan de la cohorte",
@@ -1027,12 +1027,13 @@
       "device_assignment__closed": "Logística del equipo cerrada",
       "device_assignment__created": "Equipo asignado",
       "device_assignment__milestone_recorded": "Hito del equipo registrado",
+      "device_assignment__tracking_updated": "Seguimiento de la mensajería actualizado",
       "device_assignment__readiness_reported": "Configuración de RV comunicada",
       "device_incident__reported": "Incidencia de equipo registrada",
       "device_incident__resolved": "Incidencia de equipo resuelta",
-      "initial_visit__closed": "Visita inicial cerrada",
-      "initial_visit__notes_updated": "Notas de la visita actualizadas",
-      "initial_visit__scheduled": "Visita inicial programada",
+      "initial_visit__closed": "Sesión inicial cerrada",
+      "initial_visit__notes_updated": "Notas de la sesión inicial actualizadas",
+      "initial_visit__scheduled": "Sesión inicial programada",
       "inquiry__answered": "Consulta respondida",
       "inquiry__closed": "Consulta cerrada",
       "inquiry__received": "Consulta recibida",
@@ -1080,9 +1081,9 @@
       "consent__digital_recorded": "Consentimiento digital registrado desde Qualtrics",
       "consent__physical_recorded": "Consentimiento físico marcado como firmado",
       "consent__voided": "Consentimiento anulado por error de registro",
-      "visit__questionnaire_recorded": "Cuestionario marcado como recogido",
+      "visit__questionnaire_recorded": "Cuestionario marcado como completado",
       "visit__questionnaire_cleared": "Cuestionario desmarcado",
-      "initial_visit__rescheduled": "Visita inicial cambiada de fecha",
+      "initial_visit__rescheduled": "Sesión inicial cambiada de fecha",
       "participant__residence_country_set": "País de residencia actualizado"
     }
   },
@@ -1095,7 +1096,7 @@
     "allCohorts": "Todas",
     "allParticipants": "Volver a todas las personas",
     "dates": "Fechas",
-    "datesHelp": "Son las mismas visitas que en la cohorte: cambiar la fecha aquí la cambia allí. Reservarla no mueve las gafas.",
+    "datesHelp": "Son las mismas sesiones individuales que en la cohorte: cambiar la fecha aquí la cambia allí. Reservarla no mueve las gafas.",
     "location": "Ubicación",
     "locationHelp": "Dónde están las gafas: oficina, calle, zona o ciudad. Se borra al devolverlas.",
     "locationMapHint": "También puedes hacer clic en el mapa para colocar o mover el punto. Pulsa Guardar para fijarlo.",
@@ -1109,11 +1110,11 @@
     "mapHelp": "Solo aparecen las gafas con un punto colocado a mano. El mapa y la búsqueda usan OpenStreetMap, que recibe la zona que estás viendo y el texto que buscas.",
     "noPinTitle": "Sin punto en el mapa",
     "allocationTitle": "Gafas por participante",
-    "allocationHelp": "Las fechas previstas salen de las visitas individuales (S0 para la entrega, POST para la recogida), que se fijan en la cohorte.",
+    "allocationHelp": "Las fechas previstas salen de las sesiones individuales, que se fijan en la cohorte: S0, para la que las gafas tienen que haber llegado, y POST, tras la que se devuelven por mensajería.",
     "noAllocations": "No hay participantes en cohortes con sesiones.",
     "cohort": "Cohorte",
-    "delivery": "Entrega",
-    "pickup": "Recogida",
+    "delivery": "Envío",
+    "pickup": "Devolución",
     "planned": "prevista",
     "done": "hecha",
     "noHeadset": "Sin gafas asignadas",
@@ -1134,11 +1135,11 @@
     "noDevices": "Todavía no hay equipos registrados.",
     "incidents": "Incidencias",
     "noIncidents": "No hay incidencias abiertas.",
-    "incidentsBoundary": "Solo incidencias del equipo: entregas, averías, conexión, devoluciones. No registres aquí nada relativo a la salud de una persona.",
+    "incidentsBoundary": "Solo incidencias del equipo: envíos, averías, conexión, devoluciones. No registres aquí nada relativo a la salud de una persona.",
     "device": "Equipo",
     "participant": "Participante",
     "responsible": "Responsable",
-    "handedOver": "Entregado",
+    "handedOver": "Enviado",
     "received": "Recibido",
     "expectedReturn": "Devolución prevista",
     "expectedReturnHelp": "Solo se avisa cuando la fecha ya ha pasado.",
@@ -1146,7 +1147,12 @@
     "newDeviceStatus": "Nuevo estado del equipo",
     "assign": "Asignar equipo",
     "noAvailableDevices": "No hay equipos disponibles para asignar.",
-    "recordHandOver": "Registrar entrega",
+    "recordHandOver": "Registrar envío",
+    "tracking": "Seguimiento de la mensajería",
+    "shipmentTracking": "Nº de seguimiento del envío",
+    "returnTracking": "Nº de seguimiento de la devolución",
+    "trackingHelp": "Las referencias de la mensajería: la del paquete que sale y la de la etiqueta de devolución que va dentro.",
+    "trackingSaved": "Guardado.",
     "recordReceipt": "Registrar recepción",
     "recordReturn": "Registrar devolución",
     "close": "Cerrar logística",
@@ -1187,7 +1193,7 @@
     },
     "step": {
       "PREPARE_DEVICE": "Preparar el equipo",
-      "HAND_OVER_OR_SHIP": "Entregar o enviar",
+      "HAND_OVER_OR_SHIP": "Enviar las gafas",
       "CONFIRM_RECEIPT": "Confirmar recepción",
       "REQUEST_RETURN": "Solicitar devolución",
       "CONFIRM_RETURN": "Confirmar devolución",
@@ -1196,7 +1202,7 @@
       "NONE": "Sin pendientes"
     },
     "error": {
-      "notHandoff": "Esa visita no es de entrega ni de recogida.",
+      "notHandoff": "Esa sesión no es de envío ni de devolución.",
       "invalidCode": "El código solo puede tener letras, números y guiones (p. ej. QUEST-01).",
       "invalid": "Los datos no son válidos o el cambio de estado no está permitido.",
       "notFound": "No se ha encontrado el registro.",
@@ -1207,6 +1213,7 @@
       "notReturned": "No se puede cerrar hasta registrar la devolución.",
       "openIncidents": "Hay incidencias abiertas sobre este equipo.",
       "descriptionTooLong": "El texto supera el máximo permitido.",
+      "invalidTracking": "La referencia solo puede tener letras, números, espacios y . _ / - (máximo 64 caracteres).",
       "failed": "No se pudo completar la operación."
     }
   },
@@ -1319,7 +1326,7 @@
     "andMore": "y {count} más",
     "logisticsStep": {
       "PREPARE_DEVICE": "Preparar el equipo",
-      "HAND_OVER_OR_SHIP": "Entregar o enviar",
+      "HAND_OVER_OR_SHIP": "Enviar las gafas",
       "CONFIRM_RECEIPT": "Confirmar recepción",
       "REQUEST_RETURN": "Solicitar devolución",
       "CONFIRM_RETURN": "Confirmar devolución",
@@ -1504,13 +1511,13 @@
       "ALLOCATION_RECORDED": "Se registra una asignación",
       "COHORT_ASSIGNED": "Alguien entra en una cohorte",
       "COHORT_STATUS_CHANGED": "Cambia el estado de una cohorte",
-      "VISIT_SCHEDULED": "Se agenda la visita inicial",
+      "VISIT_SCHEDULED": "Se agenda la sesión inicial",
       "SESSION_SCHEDULED": "Se agenda una sesión",
       "SESSION_RESCHEDULED": "Se reprograma una sesión",
       "SESSION_CANCELLED": "Se cancela una sesión",
       "SESSION_HELD": "Se celebra una sesión",
       "DEVICE_ASSIGNED": "Se asigna un equipo",
-      "DEVICE_DELIVERED": "Se entrega un equipo",
+      "DEVICE_DELIVERED": "Se envía o entrega un equipo",
       "DEVICE_RETURN_REQUESTED": "Se pide la devolución de un equipo",
       "DEVICE_RETURNED": "Se devuelve un equipo",
       "PARTICIPANT_WITHDRAWN": "Alguien se retira",
@@ -1609,8 +1616,8 @@
     "scheduling": {
       "GROUP": "De grupo",
       "INDIVIDUAL_NONE": "Individual",
-      "INDIVIDUAL_DELIVERY": "Individual · entrega de gafas",
-      "INDIVIDUAL_PICKUP": "Individual · recogida de gafas"
+      "INDIVIDUAL_DELIVERY": "Individual · las gafas se envían antes",
+      "INDIVIDUAL_PICKUP": "Individual · las gafas se devuelven después"
     },
     "title": "Programa",
     "showEditing": "Mostrar edición del programa y las sesiones",
@@ -1627,7 +1634,7 @@
     "inactive": "Inactiva",
     "field": {
       "scheduling": "Cómo se programa",
-      "schedulingHelp": "De grupo: una fecha para toda la cohorte. Individual: cada participante tiene su propia visita, y puede ser la entrega o la recogida de las gafas.",
+      "schedulingHelp": "De grupo: una fecha para toda la cohorte. Individual: cada participante tiene su propia fecha; antes de una se le envían las gafas por mensajería y después de otra las devuelve con la etiqueta incluida.",
       "code": "Código",
       "codeWarning": "Cambiar el código rompe cualquier enlace ya compartido con la dirección anterior (p. ej. /clearlight/estudio/sesiones/s0/preparacion para el código s0): no se redirige automáticamente.",
       "stageCodeHelp": "Identificador interno en minúsculas, p. ej. \"s0\". Se puede renombrar después desde la lista, si hace falta.",
@@ -1641,15 +1648,15 @@
       "dayOffset": "Día relativo al inicio",
       "dayOffsetHelp": "Días después de la fecha de inicio prevista de la cohorte. Opcional.",
       "position": "Orden",
-      "visitChecks": "Qué se recoge en la visita"
+      "visitChecks": "Qué se recoge en la sesión"
     },
     "errors": {
       "duplicateCode": "Ya existe una etapa o sesión con ese código en este estudio."
     },
     "visitCheck": {
       "PHYSICAL_CONSENT": "Consentimiento físico firmado",
-      "QUESTIONNAIRE": "Cuestionario en persona",
-      "INITIAL_VISIT": "Es la visita inicial (responsable, lugar, notas y resultado)"
+      "QUESTIONNAIRE": "Cuestionario",
+      "INITIAL_VISIT": "Es la sesión inicial (responsable, lugar, notas y resultado)"
     }
   },
   "arms": {
@@ -1659,8 +1666,8 @@
     "create": "Añadir grupo",
     "code": "Código",
     "name": "Nombre",
-    "physicalConsent": "Firma en persona",
-    "physicalConsentField": "Este grupo firma también un consentimiento en persona",
+    "physicalConsent": "Firma en papel",
+    "physicalConsentField": "Este grupo firma también un consentimiento en papel, que llega con las gafas",
     "help": "El código aparece en el historial y no se puede cambiar desde aquí: elígelo con cuidado."
   }
 }

@@ -16,7 +16,7 @@ import { VisitDateForm, VisitQuestionnaireCheck } from "./plan-forms";
 
 /**
  * An INDIVIDUAL session's schedule (D-136, cards from D-139): one card per
- * member with their own date and time — S0's home visit, the POST pickup — and
+ * member with their own date and time — S0's video call once the headset has arrived, the POST return (D-154) — and
  * the checklist this session is configured to collect there. The session that
  * is the initial visit also opens its responsible, place, notes and outcome in
  * a modal (D-140); the date on the card is that visit's date.

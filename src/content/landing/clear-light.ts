@@ -231,7 +231,8 @@ export const JOIN = {
     {
       numeral: "04",
       label: "El programa, desde tu casa",
-      body: "Si te asignan al grupo del programa, nuestro equipo te visitará en casa al comienzo del estudio para entregarte las gafas de realidad virtual y acompañarte en una primera experiencia. Después, las sesiones serán a distancia desde tu casa. En la última sesión volveremos a visitarte para recoger las gafas.",
+      // Headsets travel by courier with a return label (D-154), not by home visit.
+      body: "Si te asignan al grupo del programa, te enviaremos a casa por mensajería las gafas de realidad virtual, junto con el consentimiento informado en papel para que lo firmes. En una primera sesión individual por videollamada te acompañaremos a ponerlas en marcha y haremos juntos la sesión de preparación en realidad virtual. Después, todas las sesiones serán a distancia desde tu casa. Al terminar, guardas las gafas y el consentimiento firmado en el mismo paquete y la mensajería pasa a recogerlo por tu casa, sin coste para ti.",
     }
   ],
   supporting: "Mostrar interés no te compromete a participar.",
@@ -308,9 +309,13 @@ export const ELIGIBILITY = {
   faq: [
     {
       id: "participar",
-      topic: "Qué implica participar",
+      // The direct answer to "how much time a day?" (D-154), from the
+      // programme configured in the Hub: S0 to S6, weekly, 45 to 90 minutes.
+      topic: "Cuánto tiempo hay que dedicarle",
       statements: [
-        "El programa tiene varias etapas: preparación, encuentros por videollamada y sesiones de realidad virtual. Te explicaremos la duración y el calendario antes de empezar.",
+        "Si te asignan al grupo del programa, participarás en 7 sesiones de alrededor de una hora (entre 45 y 90 minutos), una por semana, durante unas 6 semanas.",
+        "No es una dedicación diaria: es una sesión a la semana, desde casa, por videollamada o con las gafas de realidad virtual.",
+        "Además, los dos grupos responden unos cuestionarios breves a lo largo del estudio. Antes de empezar te daremos el calendario con las fechas.",
       ],
       pending: missing("DEDICACION", "Duración total, número y formato de las sesiones, lugar y dedicación"),
     },
@@ -339,7 +344,9 @@ export const ELIGIBILITY = {
       id: "gafas",
       topic: "Uso de las gafas de realidad virtual",
       statements: [
-        "Si eres asignado al grupo del programa, una persona del equipo te entrega las gafas en casa y te explica cómo usarlas.",
+        "Si te asignan al grupo del programa, te enviamos las gafas a casa por mensajería, listas para usar.",
+        "En una primera sesión individual por videollamada, una persona del equipo te explica cómo usarlas y hacemos juntos la sesión de preparación.",
+        "Al terminar el programa, la mensajería pasa a recoger las gafas por tu casa, sin coste para ti: el paquete ya incluye la etiqueta de devolución.",
         "Participas en todo el programa desde casa.",
         "Si tienes dudas durante el estudio, el equipo te ayuda.",
       ],

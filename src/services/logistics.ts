@@ -621,6 +621,66 @@ export async function recordAssignmentMilestone(params: {
 }
 
 /**
+ * Set the courier tracking references of an open assignment (D-154): the
+ * parcel going out and the return label packed with it. Both are written
+ * together, as the form shows them; an empty one is cleared.
+ *
+ * The audit row says which references are set, never their values: a courier's
+ * tracking page can show where the parcel went, which is the participant's home.
+ */
+export async function setAssignmentTracking(params: {
+  studyId: string;
+  assignmentId: string;
+  actorId: string;
+  shipmentTracking: string | null;
+  returnTracking: string | null;
+}): Promise<void> {
+  const { studyId, assignmentId, actorId, shipmentTracking, returnTracking } = params;
+
+  await getDb().transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        closedAt: deviceAssignments.closedAt,
+        shipmentTracking: deviceAssignments.shipmentTracking,
+        returnTracking: deviceAssignments.returnTracking,
+        deviceCode: devices.code,
+        participantCode: participants.code,
+      })
+      .from(deviceAssignments)
+      .innerJoin(devices, eq(devices.id, deviceAssignments.deviceId))
+      .innerJoin(participants, eq(participants.id, deviceAssignments.participantId))
+      .where(and(eq(deviceAssignments.id, assignmentId), eq(deviceAssignments.studyId, studyId)))
+      .limit(1);
+    if (!row) throw new NotFoundError("device assignment", assignmentId);
+    if (row.closedAt) throw new NotFoundError("open device assignment", assignmentId);
+    if (row.shipmentTracking === shipmentTracking && row.returnTracking === returnTracking) return;
+
+    await tx
+      .update(deviceAssignments)
+      .set({ shipmentTracking, returnTracking, updatedAt: new Date() })
+      .where(eq(deviceAssignments.id, assignmentId));
+
+    await recordAuditEvent(tx, {
+      studyId,
+      actor: { type: "STAFF", id: actorId },
+      action: "device_assignment.tracking_updated",
+      entityType: "device_assignment",
+      entityId: assignmentId,
+      before: {
+        hasShipmentTracking: row.shipmentTracking !== null,
+        hasReturnTracking: row.returnTracking !== null,
+      },
+      after: {
+        deviceCode: row.deviceCode,
+        participantCode: row.participantCode,
+        hasShipmentTracking: shipmentTracking !== null,
+        hasReturnTracking: returnTracking !== null,
+      },
+    });
+  });
+}
+
+/**
  * Close the logistics for an assignment.
  *
  * Refused while the device has not come back or an incident is still open —

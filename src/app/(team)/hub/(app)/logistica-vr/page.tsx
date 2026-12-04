@@ -44,6 +44,7 @@ import {
   DeviceStatusForm,
   EditDeviceForm,
   MilestoneForm,
+  TrackingForm,
   RemoveDeviceButton,
   ReportIncidentForm,
   ResolveIncidentForm,
@@ -173,6 +174,7 @@ export default async function LogisticsPage({
     notReturned: t("logistics.error.notReturned"),
     openIncidents: t("logistics.error.openIncidents"),
     descriptionTooLong: t("logistics.error.descriptionTooLong"),
+    invalidTracking: t("logistics.error.invalidTracking"),
     failed: t("logistics.error.failed"),
     notIndividual: t("cohorts.visits.error.notIndividual"),
     notMember: t("cohorts.visits.error.notMember"),
@@ -343,6 +345,36 @@ export default async function LogisticsPage({
               />
             ) : null}
           </section>
+
+          {a ? (
+            <section className="space-y-2 border-t border-border pt-4">
+              <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                {t("logistics.tracking")}
+              </h3>
+              {canManage ? (
+                <TrackingForm
+                  key={`${a.assignment.shipmentTracking}:${a.assignment.returnTracking}`}
+                  assignmentId={a.assignment.id}
+                  shipmentTracking={a.assignment.shipmentTracking}
+                  returnTracking={a.assignment.returnTracking}
+                  labels={{
+                    ...base,
+                    shipment: t("logistics.shipmentTracking"),
+                    return: t("logistics.returnTracking"),
+                    help: t("logistics.trackingHelp"),
+                    saved: t("logistics.trackingSaved"),
+                  }}
+                />
+              ) : (
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                  <dt className="text-muted-foreground">{t("logistics.shipmentTracking")}</dt>
+                  <dd data-numeric>{a.assignment.shipmentTracking ?? "—"}</dd>
+                  <dt className="text-muted-foreground">{t("logistics.returnTracking")}</dt>
+                  <dd data-numeric>{a.assignment.returnTracking ?? "—"}</dd>
+                </dl>
+              )}
+            </section>
+          ) : null}
 
           <section className="space-y-3 border-t border-border pt-4">
             <div className="space-y-1">

@@ -86,8 +86,8 @@ export const DEVICE_TRANSITIONS: Record<DeviceStatus, readonly DeviceStatus[]> =
   AVAILABLE: ["RESERVED", "PREPARING", "MAINTENANCE"],
   RESERVED: ["PREPARING", "AVAILABLE", "MAINTENANCE"],
   PREPARING: ["SHIPPED", "DELIVERED", "RESERVED", "AVAILABLE", "MAINTENANCE"],
-  // DELIVERED directly: handed over in person at the initial visit rather than
-  // posted, which is the common case for this study.
+  // DELIVERED directly: handed over in person rather than posted. Since D-154
+  // the headsets go by courier, so this is the exception, not the rule.
   SHIPPED: ["DELIVERED", "RETURN_IN_TRANSIT", "MAINTENANCE"],
   DELIVERED: ["ACTIVE", "RETURN_REQUESTED", "MAINTENANCE"],
   ACTIVE: ["RETURN_REQUESTED", "MAINTENANCE"],
@@ -202,6 +202,23 @@ export function parsePlaces(raw: unknown): Place[] {
       ? [{ label: row.display_name, ...pin }]
       : [];
   });
+}
+
+/**
+ * A courier tracking reference (D-154): one for the shipment, one for the
+ * return label. Letters, digits and the separators couriers print, no more than
+ * a reference needs. Not a place, but a courier's tracking page can show where
+ * a parcel went, so it is never copied into an audit snapshot.
+ */
+export const TRACKING_MAX_LENGTH = 64;
+const TRACKING_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._/-]*$/;
+
+/** A tracking field as typed: null when empty, "bad" when it is not a reference. */
+export function parseTracking(raw: string): string | null | "bad" {
+  const value = raw.trim().replace(/\s+/g, " ");
+  if (!value) return null;
+  if (value.length > TRACKING_MAX_LENGTH || !TRACKING_PATTERN.test(value)) return "bad";
+  return value;
 }
 
 /** Device asset code, e.g. "VR-014". Configuration per study. */

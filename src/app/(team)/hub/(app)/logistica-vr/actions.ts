@@ -11,6 +11,7 @@ import {
   INCIDENT_KINDS,
   LOCATION_LABEL_MAX_LENGTH,
   parseCoordinates,
+  parseTracking,
   type Place,
 } from "@/domain/logistics";
 import { TEAM_BASE_PATH } from "@/domain/navigation";
@@ -28,6 +29,7 @@ import {
   removeDevice,
   reportIncident,
   resolveIncident,
+  setAssignmentTracking,
   setDeviceLocation,
   setDeviceStatus,
   updateDevice,
@@ -59,6 +61,7 @@ export type LogisticsState = {
     | "openIncidents"
     | "descriptionTooLong"
     | "invalidCode"
+    | "invalidTracking"
     | "failed"
     | null;
   ok?: boolean;
@@ -392,6 +395,37 @@ export async function recordMilestoneAction(
     });
   } catch (err) {
     return fail(err, "device.milestone");
+  }
+
+  revalidate();
+  return { error: null, ok: true };
+}
+
+/** The two courier references of an assignment (D-154), saved together. */
+export async function setTrackingAction(
+  _prev: LogisticsState,
+  formData: FormData,
+): Promise<LogisticsState> {
+  const ctx = await getStudyContext();
+  if (!ctx) return { error: "forbidden" };
+
+  const assignmentId = uuid.safeParse(formData.get("assignmentId"));
+  if (!assignmentId.success) return { error: "invalid" };
+  const shipment = parseTracking(String(formData.get("shipmentTracking") ?? ""));
+  const back = parseTracking(String(formData.get("returnTracking") ?? ""));
+  if (shipment === "bad" || back === "bad") return { error: "invalidTracking" };
+
+  try {
+    assertPermission(ctx, "logistics.manage");
+    await setAssignmentTracking({
+      studyId: ctx.study.id,
+      assignmentId: assignmentId.data,
+      actorId: ctx.session.userId,
+      shipmentTracking: shipment,
+      returnTracking: back,
+    });
+  } catch (err) {
+    return fail(err, "device.tracking");
   }
 
   revalidate();

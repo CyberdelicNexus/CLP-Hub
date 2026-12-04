@@ -27,8 +27,8 @@ function useErrorToast(state: PlanState, errors: Record<string, string>, saved?:
 }
 
 /**
- * One participant's date for an individual session (S0's home visit, the POST
- * pickup). Clearing the field and saving removes the date.
+ * One participant's date for an individual session (S0's video call, the POST
+ * return). Clearing the field and saving removes the date.
  */
 export function VisitDateForm({
   cohortId,

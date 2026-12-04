@@ -338,7 +338,7 @@
     "addReason": "Add reason",
     "consentType": {
       "DIGITAL": "Digital (screening platform)",
-      "PHYSICAL": "In person (signed at the initial visit)"
+      "PHYSICAL": "On paper (sent with the headset and returned signed with it)"
     },
     "consentMissing": "Consent still to be recorded: {types}.",
     "filterEnrollment": "Filter by enrollment status",
@@ -354,7 +354,7 @@
       "scopes": "Also authorizes:",
       "undo": "Undo",
       "notThisArm": "Their group does not sign a physical consent.",
-      "unallocated": "Signed in person if their group requires it. No group allocated yet."
+      "unallocated": "Signed on paper if their group requires it. No group allocated yet."
     },
     "residenceCountry": {
       "empty": "Not given",
@@ -413,22 +413,22 @@
     },
     "visits": {
       "count": "{done} of {total} scheduled",
-      "when": "Visit date",
-      "saved": "Visit saved.",
+      "when": "Session date",
+      "saved": "Date saved.",
       "help": "Individual session: each participant has their own date.",
-      "helpDelivery": "Individual visit where the headset is delivered. Record the hand-over in VR logistics.",
-      "helpPickup": "Individual visit where the headset is picked up. Record the return in VR logistics.",
+      "helpDelivery": "Individual session by video call. The headset is sent beforehand by courier, with a return label: record the shipment in VR logistics.",
+      "helpPickup": "Individual session after which a courier collects the headset from the person's home, on the prepaid return label, with the signed consent in the box. Record the return in VR logistics.",
       "noMembers": "The cohort has no participants yet.",
       "error": {
         "invalid": "The date is not valid.",
         "notIndividual": "This is a group session: it is scheduled once for the whole cohort.",
         "notMember": "That person is no longer in the cohort.",
-        "notBooked": "This visit has no date yet.",
+        "notBooked": "This session has no date yet.",
         "notConfigured": "This session does not collect a questionnaire.",
-        "hasRecord": "This visit's questionnaire is ticked. Untick it before removing the date."
+        "hasRecord": "This session's questionnaire is ticked. Untick it before removing the date."
       },
-      "questionnaire": "Questionnaire collected in person",
-      "questionnaireNeedsDate": "Book the visit's date first."
+      "questionnaire": "Questionnaire completed",
+      "questionnaireNeedsDate": "Book the session's date first."
     },
     "subtitle": "Groups of participants who go through the programme together.",
     "scopedNotice": "You see only the cohorts you facilitate.",
@@ -911,7 +911,7 @@
     }
   },
   "care": {
-    "title": "Initial visit and responsibles",
+    "title": "Initial session and responsibles",
     "responsibles": "Responsibles",
     "role": {
       "INITIAL_SESSION": "Initial session",
@@ -924,8 +924,8 @@
     "person": "Person",
     "noCandidates": "No staff are available in this study.",
     "noVisibilityNote": "Being responsible for a person does not widen what you can see in the application: it is a work assignment.",
-    "visit": "Initial visit",
-    "noVisits": "No visit has been recorded yet.",
+    "visit": "Initial session",
+    "noVisits": "No initial session has been recorded yet.",
     "recordVisit": "Record outcome",
     "saveNotes": "Save notes",
     "location": "Location",
@@ -944,7 +944,7 @@
       "CANCELLED": "Cancelled"
     },
     "error": {
-      "visitAlreadyOpen": "There is already a visit scheduled for this person.",
+      "visitAlreadyOpen": "There is already an initial session scheduled for this person.",
       "notesTooLong": "The notes exceed the maximum length."
     },
     "bookOnCard": "The date is booked on the person's card, inside their cohort."
@@ -955,10 +955,10 @@
     "SCHEDULE_SCREENING": "Schedule screening",
     "RECORD_ALLOCATION": "Record the arm allocation",
     "ASSIGN_COHORT": "Assign to a cohort",
-    "RECORD_PHYSICAL_CONSENT": "Record the in-person consent",
-    "SCHEDULE_INITIAL_VISIT": "Schedule the initial visit",
-    "ASSIGN_INITIAL_RESPONSIBLE": "Name who runs the visit",
-    "COMPLETE_INITIAL_VISIT": "Record the visit outcome",
+    "RECORD_PHYSICAL_CONSENT": "Record the paper consent",
+    "SCHEDULE_INITIAL_VISIT": "Schedule the initial session",
+    "ASSIGN_INITIAL_RESPONSIBLE": "Name who runs the initial session",
+    "COMPLETE_INITIAL_VISIT": "Record the initial session outcome",
     "IN_FOLLOW_UP": "In follow-up",
     "NONE": "Nothing outstanding"
   },
@@ -1015,9 +1015,9 @@
       "device__updated": "Device edited",
       "device__deleted": "Device deleted from inventory",
       "device__deactivated": "Device retired from inventory",
-      "visit__scheduled": "Individual visit scheduled",
-      "visit__rescheduled": "Individual visit rescheduled",
-      "visit__cleared": "Individual visit date cleared",
+      "visit__scheduled": "Individual session scheduled",
+      "visit__rescheduled": "Individual session rescheduled",
+      "visit__cleared": "Individual session date cleared",
       "cohort_plan__added": "Message added to the cohort plan",
       "cohort_plan__rescheduled": "Planned message rescheduled",
       "cohort_plan__removed": "Message removed from the cohort plan",
@@ -1027,12 +1027,13 @@
       "device_assignment__closed": "Device logistics closed",
       "device_assignment__created": "Device assigned",
       "device_assignment__milestone_recorded": "Device milestone recorded",
+      "device_assignment__tracking_updated": "Courier tracking updated",
       "device_assignment__readiness_reported": "VR setup reported",
       "device_incident__reported": "Device incident reported",
       "device_incident__resolved": "Device incident resolved",
-      "initial_visit__closed": "Initial visit closed",
-      "initial_visit__notes_updated": "Visit notes updated",
-      "initial_visit__scheduled": "Initial visit scheduled",
+      "initial_visit__closed": "Initial session closed",
+      "initial_visit__notes_updated": "Initial session notes updated",
+      "initial_visit__scheduled": "Initial session scheduled",
       "inquiry__answered": "Inquiry answered",
       "inquiry__closed": "Inquiry closed",
       "inquiry__received": "Inquiry received",
@@ -1080,9 +1081,9 @@
       "consent__digital_recorded": "Digital consent recorded from Qualtrics",
       "consent__physical_recorded": "Physical consent marked as signed",
       "consent__voided": "Consent voided as a recording error",
-      "visit__questionnaire_recorded": "Questionnaire marked as collected",
+      "visit__questionnaire_recorded": "Questionnaire marked as completed",
       "visit__questionnaire_cleared": "Questionnaire unticked",
-      "initial_visit__rescheduled": "Initial visit moved to another date",
+      "initial_visit__rescheduled": "Initial session moved to another date",
       "participant__residence_country_set": "Country of residence updated"
     }
   },
@@ -1095,7 +1096,7 @@
     "allCohorts": "All",
     "allParticipants": "Back to everyone",
     "dates": "Dates",
-    "datesHelp": "These are the same visits as in the cohort: changing the date here changes it there. Booking one does not move the headset.",
+    "datesHelp": "These are the same individual sessions as in the cohort: changing the date here changes it there. Booking one does not move the headset.",
     "location": "Location",
     "locationHelp": "Where the headset is: office, street, area or city. Erased when it comes back.",
     "locationMapHint": "You can also click the map to place or move the pin. Press Save to keep it.",
@@ -1109,11 +1110,11 @@
     "mapHelp": "Only headsets with a pin placed by hand appear. The map and the search use OpenStreetMap, which receives the area you are viewing and the text you search for.",
     "noPinTitle": "No pin on the map",
     "allocationTitle": "Headsets by participant",
-    "allocationHelp": "Planned dates come from the individual visits (S0 for delivery, POST for pickup), set on the cohort.",
+    "allocationHelp": "Planned dates come from the individual sessions, set on the cohort: S0, before which the headset must have arrived, and POST, after which it is sent back by courier.",
     "noAllocations": "No participants in cohorts with sessions.",
     "cohort": "Cohort",
-    "delivery": "Delivery",
-    "pickup": "Pickup",
+    "delivery": "Shipment",
+    "pickup": "Return",
     "planned": "planned",
     "done": "done",
     "noHeadset": "No headset allocated",
@@ -1134,11 +1135,11 @@
     "noDevices": "No devices recorded yet.",
     "incidents": "Incidents",
     "noIncidents": "No open incidents.",
-    "incidentsBoundary": "Equipment incidents only: deliveries, faults, connectivity, returns. Do not record anything about a person's health here.",
+    "incidentsBoundary": "Equipment incidents only: shipments, faults, connectivity, returns. Do not record anything about a person's health here.",
     "device": "Device",
     "participant": "Participant",
     "responsible": "Responsible",
-    "handedOver": "Handed over",
+    "handedOver": "Shipped",
     "received": "Received",
     "expectedReturn": "Return expected",
     "expectedReturnHelp": "Flagged only once the date has actually passed.",
@@ -1146,7 +1147,12 @@
     "newDeviceStatus": "New device status",
     "assign": "Assign device",
     "noAvailableDevices": "No devices are available to assign.",
-    "recordHandOver": "Record hand-over",
+    "recordHandOver": "Record shipment",
+    "tracking": "Courier tracking",
+    "shipmentTracking": "Shipment tracking number",
+    "returnTracking": "Return tracking number",
+    "trackingHelp": "The courier references: the parcel going out and the return label packed inside it.",
+    "trackingSaved": "Saved.",
     "recordReceipt": "Record receipt",
     "recordReturn": "Record return",
     "close": "Close logistics",
@@ -1187,7 +1193,7 @@
     },
     "step": {
       "PREPARE_DEVICE": "Prepare the device",
-      "HAND_OVER_OR_SHIP": "Hand over or ship",
+      "HAND_OVER_OR_SHIP": "Ship the headset",
       "CONFIRM_RECEIPT": "Confirm receipt",
       "REQUEST_RETURN": "Request return",
       "CONFIRM_RETURN": "Confirm return",
@@ -1196,7 +1202,7 @@
       "NONE": "Nothing outstanding"
     },
     "error": {
-      "notHandoff": "That visit is not a delivery or a pickup.",
+      "notHandoff": "That session is not a shipment or a return.",
       "invalidCode": "The code may only contain letters, numbers and hyphens (e.g. QUEST-01).",
       "invalid": "The data is not valid, or that status change is not allowed.",
       "notFound": "Record not found.",
@@ -1207,6 +1213,7 @@
       "notReturned": "It cannot be closed until the return is recorded.",
       "openIncidents": "There are open incidents on this device.",
       "descriptionTooLong": "The text exceeds the maximum length.",
+      "invalidTracking": "A reference may only contain letters, digits, spaces and . _ / - (64 characters at most).",
       "failed": "The operation could not be completed."
     }
   },
@@ -1319,7 +1326,7 @@
     "andMore": "and {count} more",
     "logisticsStep": {
       "PREPARE_DEVICE": "Prepare the device",
-      "HAND_OVER_OR_SHIP": "Hand over or ship",
+      "HAND_OVER_OR_SHIP": "Ship the headset",
       "CONFIRM_RECEIPT": "Confirm receipt",
       "REQUEST_RETURN": "Request return",
       "CONFIRM_RETURN": "Confirm return",
@@ -1504,13 +1511,13 @@
       "ALLOCATION_RECORDED": "An allocation is recorded",
       "COHORT_ASSIGNED": "Somebody joins a cohort",
       "COHORT_STATUS_CHANGED": "A cohort changes status",
-      "VISIT_SCHEDULED": "The initial visit is booked",
+      "VISIT_SCHEDULED": "The initial session is booked",
       "SESSION_SCHEDULED": "A session is booked",
       "SESSION_RESCHEDULED": "A session is moved",
       "SESSION_CANCELLED": "A session is cancelled",
       "SESSION_HELD": "A session takes place",
       "DEVICE_ASSIGNED": "A device is assigned",
-      "DEVICE_DELIVERED": "A device is handed over",
+      "DEVICE_DELIVERED": "A device is shipped or handed over",
       "DEVICE_RETURN_REQUESTED": "A device return is requested",
       "DEVICE_RETURNED": "A device comes back",
       "PARTICIPANT_WITHDRAWN": "Somebody withdraws",
@@ -1609,8 +1616,8 @@
     "scheduling": {
       "GROUP": "Group",
       "INDIVIDUAL_NONE": "Individual",
-      "INDIVIDUAL_DELIVERY": "Individual · headset delivery",
-      "INDIVIDUAL_PICKUP": "Individual · headset pickup"
+      "INDIVIDUAL_DELIVERY": "Individual · headset shipped before",
+      "INDIVIDUAL_PICKUP": "Individual · headset returned after"
     },
     "title": "Programme",
     "showEditing": "Show programme and session editing",
@@ -1627,7 +1634,7 @@
     "inactive": "Inactive",
     "field": {
       "scheduling": "How it is scheduled",
-      "schedulingHelp": "Group: one date for the whole cohort. Individual: each participant has their own visit, which can be when the headset is delivered or picked up.",
+      "schedulingHelp": "Group: one date for the whole cohort. Individual: each participant has their own date; the headset is sent by courier before one, and returned with the label provided after another.",
       "code": "Code",
       "codeWarning": "Changing the code breaks any link already shared with the old address (e.g. /clearlight/estudio/sesiones/s0/preparacion for the code s0): there is no automatic redirect.",
       "stageCodeHelp": "Internal lowercase identifier, e.g. \"s0\". Can be renamed later from the list if needed.",
@@ -1641,15 +1648,15 @@
       "dayOffset": "Day relative to start",
       "dayOffsetHelp": "Days after the cohort's planned start date. Optional.",
       "position": "Order",
-      "visitChecks": "What the visit collects"
+      "visitChecks": "What the session collects"
     },
     "errors": {
       "duplicateCode": "A stage or session with that code already exists in this study."
     },
     "visitCheck": {
       "PHYSICAL_CONSENT": "Physical consent signed",
-      "QUESTIONNAIRE": "Questionnaire in person",
-      "INITIAL_VISIT": "It is the initial visit (responsible, place, notes and outcome)"
+      "QUESTIONNAIRE": "Questionnaire",
+      "INITIAL_VISIT": "It is the initial session (responsible, place, notes and outcome)"
     }
   },
   "arms": {
@@ -1659,8 +1666,8 @@
     "create": "Add group",
     "code": "Code",
     "name": "Name",
-    "physicalConsent": "Signs in person",
-    "physicalConsentField": "This group also signs a consent in person",
+    "physicalConsent": "Signs on paper",
+    "physicalConsentField": "This group also signs a paper consent, sent with the headset",
     "help": "The code appears in the history and cannot be changed here: choose it carefully."
   }
 }

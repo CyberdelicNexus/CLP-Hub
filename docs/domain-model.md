@@ -146,7 +146,7 @@ responsible, and the list shows each participant's next step.
 | Table | Purpose | Notes |
 |---|---|---|
 | `devices` | Headset inventory | Asset data only. Deactivated, never deleted |
-| `device_assignments` | One device out with one participant | Historical; one open per device and per participant. **No responsible column** and **no next-session column** — both are read from existing tables (D-038) |
+| `device_assignments` | One device out with one participant | Historical; one open per device and per participant. **No responsible column** and **no next-session column** — both are read from existing tables (D-038). `shipment_tracking` and `return_tracking` hold the courier references (D-154), never audited by value |
 | `device_incidents` | Equipment problems | Equipment only; no category names anything that happened to a person |
 
 Added enums: `device_status`, `vr_readiness`, `incident_kind`.
@@ -254,7 +254,7 @@ card keeps `initial_visits` in step (`syncInitialVisit`, D-140).
 |---|---|
 | `session_templates.attendance` | `GROUP` (one date for the cohort, as before) or `INDIVIDUAL` (a visit per participant) |
 | `session_templates.device_handoff` | `NONE`, `DELIVERY` or `PICKUP`: whether an individual visit is when the headset is handed over or collected. Configuration (Configuración → programme); never moves a device by itself |
-| `participant_visits` | One participant's date for an INDIVIDUAL session (S0's home visit, the POST pickup). Unique per participant and template. A plan; the hand-over and return stay on `device_assignments`, recorded by staff |
+| `participant_visits` | One participant's date for an INDIVIDUAL session (S0's video call once the posted headset has arrived, the POST return by courier, D-154). Unique per participant and template. A plan; the hand-over and return stay on `device_assignments`, recorded by staff |
 | `cohort_planned_messages` | A cohort's dated message plan (the control group, which has no sessions). Unique per cohort and template. An EMAIL the D-116 limits allow is sent at `send_at` by the processor; anything else is a dated reminder to copy. Locked once processed (`SENT`/`PARTIAL`/`FAILED`) |
 
 `devices` rows can now be renamed (`device.updated`) and removed: deleted when

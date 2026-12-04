@@ -86,6 +86,12 @@ export const deviceAssignments = pgTable(
       .references(() => participants.id),
     /** When the team gave it out or posted it. */
     handedOverAt: timestamp("handed_over_at", { withTimezone: true }),
+    /**
+     * Courier tracking references (D-154): the parcel going out, and the return
+     * label packed with it. Typed by staff; never audited by value.
+     */
+    shipmentTracking: text("shipment_tracking"),
+    returnTracking: text("return_tracking"),
     /** When the participant confirmed it arrived. */
     receivedAt: timestamp("received_at", { withTimezone: true }),
     /** Reported by staff or the participant, never inferred (D-003). */

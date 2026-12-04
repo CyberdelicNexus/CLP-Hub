@@ -178,7 +178,7 @@ export const LANDING_GL: LandingCopy = {
     {
       numeral: "04",
       label: "O programa, desde a túa casa",
-      body: "Se te asignan ao grupo do programa, o noso equipo visitarate na casa ao comezo do estudo para entregarche as gafas de realidade virtual e acompañarte nunha primeira experiencia. Despois, as sesións serán a distancia desde a túa casa. Na última sesión volveremos visitarte para recoller as gafas.",
+      body: "Se te asignan ao grupo do programa, enviarémosche á casa por mensaxería as gafas de realidade virtual, xunto co consentimento informado en papel para que o asines. Nunha primeira sesión individual por videochamada axudarémosche a poñelas en marcha e faremos xuntos a sesión de preparación en realidade virtual. Despois, todas as sesións serán a distancia desde a túa casa. Ao rematar, gardas as gafas e o consentimento asinado no mesmo paquete e a mensaxería pasa a recollelo pola túa casa, sen custo para ti.",
     }
     ],
     supporting: "Amosar interese non te compromete a participar.",
@@ -221,9 +221,11 @@ export const LANDING_GL: LandingCopy = {
     faq: [
       {
         id: "participar",
-        topic: "Que implica participar",
+        topic: "Canto tempo hai que dedicarlle",
         statements: [
-          "O programa ten varias etapas: preparación, encontros por videochamada e sesións de realidade virtual. Explicarémosche a duración e o calendario antes de comezar.",
+          "Se te asignan ao grupo do programa, participarás en 7 sesións de arredor dunha hora (entre 45 e 90 minutos), unha por semana, durante unhas 6 semanas.",
+          "Non é unha dedicación diaria: é unha sesión á semana, desde a casa, por videochamada ou coas gafas de realidade virtual.",
+          "Ademais, os dous grupos responden uns cuestionarios breves ao longo do estudo. Antes de comezar darémosche o calendario coas datas.",
         ],
         pending: ES.ELIGIBILITY.faq[0].pending,
       },
@@ -251,7 +253,9 @@ export const LANDING_GL: LandingCopy = {
         id: "gafas",
         topic: "Uso das gafas de realidade virtual",
         statements: [
-          "Se te asignan ao grupo do programa, unha persoa do equipo entrégache as gafas na casa e explícache como usalas.",
+          "Se te asignan ao grupo do programa, enviámosche as gafas á casa por mensaxería, listas para usar.",
+          "Nunha primeira sesión individual por videochamada, unha persoa do equipo explícache como usalas e facemos xuntos a sesión de preparación.",
+          "Ao rematar o programa, a mensaxería pasa a recoller as gafas pola túa casa, sen custo para ti: o paquete xa inclúe a etiqueta de devolución.",
           "Participas en todo o programa desde a casa.",
           "Se tes dúbidas durante o estudo, o equipo axúdate.",
         ],

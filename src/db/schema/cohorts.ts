@@ -34,8 +34,8 @@ export const studyArms = pgTable(
     position: integer("position").notNull().default(0),
     active: boolean("active").notNull().default(true),
     /**
-     * Whether this arm's participants also sign a consent in person at the
-     * initial visit (D-032).
+     * Whether this arm's participants also sign a paper consent, posted with
+     * the headset since D-154 (D-032).
      *
      * CONFIGURATION, NOT A RULE IN CODE. The application never decides that a
      * control arm needs less than an experimental one — researchers set this per

@@ -49,7 +49,8 @@ resizing the viewport mid-scroll) and real assistive technology on the card.
 The October 4 research section places four linked rectangular cards between
 the closing CTA and collaborators. It uses four columns from 1100px, two
 from 600px and one below 600px. Each card has a short localized title,
-one sentence, journal/year and an invitation to explore the paper. Full
+two plain-language sentences drawn from the paper's abstract (D-154; one
+sentence before), journal/year and an invitation to explore the paper. Full
 English paper titles remain available to assistive technology. Authors and
 figure credits are no longer displayed. Original CSS light-and-orbit graphics
 replace published figures, matching the blue/lavender atmosphere. Hover and
@@ -605,7 +606,8 @@ logo.
 - The optional return of the human reveal over the section 8 arc is omitted:
   the arc is the authentic "CL circle 2" frame and has no physical counterpart.
 - Section 5's third step is "Asignación a tu cohorte" (cohort assignment and a
-  home visit to hand over the headset), replacing the handoff's "informed
+  home visit to hand over the headset; since D-154 the fourth step says the
+  headset is posted with a return label), replacing the handoff's "informed
   decision" step, at the founder's direction (D-047). Section 5's photographs
   are generated images supplied by the founder, not documentary photographs.
 - Section 4 shows one founder-supplied image per stage, whole and unframed on

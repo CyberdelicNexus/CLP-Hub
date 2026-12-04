@@ -14,6 +14,8 @@ import {
   needsAttention,
   parseCoordinates,
   parsePlaces,
+  parseTracking,
+  TRACKING_MAX_LENGTH,
   type AssignmentSnapshot,
 } from "@/domain/logistics";
 import { hasPermission } from "@/domain/permissions";
@@ -195,6 +197,33 @@ describe("incidents are about equipment", () => {
   it("caps the description", () => {
     expect(isValidIncidentDescription("a".repeat(INCIDENT_DESCRIPTION_MAX_LENGTH))).toBe(true);
     expect(isValidIncidentDescription("a".repeat(INCIDENT_DESCRIPTION_MAX_LENGTH + 1))).toBe(false);
+  });
+});
+
+describe("courier tracking references (D-154)", () => {
+  it("reads an empty field as no reference", () => {
+    expect(parseTracking("")).toBeNull();
+    expect(parseTracking("   ")).toBeNull();
+  });
+
+  it("keeps a reference as couriers print it, tidied", () => {
+    expect(parseTracking("  PK123456789ES ")).toBe("PK123456789ES");
+    expect(parseTracking("0082 7737  0001")).toBe("0082 7737 0001");
+    expect(parseTracking("SEUR-55/12.a_b")).toBe("SEUR-55/12.a_b");
+  });
+
+  it("refuses what is not a reference", () => {
+    expect(parseTracking("Calle Mayor 3, 2ºB")).toBe("bad");
+    expect(parseTracking("-123")).toBe("bad");
+    expect(parseTracking("A".repeat(TRACKING_MAX_LENGTH + 1))).toBe("bad");
+  });
+
+  it("never snapshots a tracking reference into the audit log", () => {
+    const service = readFileSync(join(process.cwd(), "src/services/logistics.ts"), "utf8");
+    const block = service.match(/action: "device_assignment\.tracking_updated"[\s\S]*?\n {4}\}\);/)?.[0] ?? "";
+    expect(block).toMatch(/hasShipmentTracking/);
+    expect(block).not.toMatch(/shipmentTracking[,:]\s*(shipmentTracking|row\.)/);
+    expect(block).not.toMatch(/returnTracking[,:]\s*(returnTracking|row\.)/);
   });
 });
 

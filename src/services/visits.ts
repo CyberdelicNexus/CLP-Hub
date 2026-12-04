@@ -15,8 +15,8 @@ import { NotFoundError } from "./sessions";
 
 /**
  * Individual visits (2026-10-28, D-136): a date per participant for a session
- * template whose `attendance` is INDIVIDUAL — S0's home visit and the POST
- * pickup in this study.
+ * template whose `attendance` is INDIVIDUAL — S0's video call and the POST
+ * return in this study.
  *
  * A visit is a plan, not a hand-over: setting the S0 date does not move a
  * headset. The device's own milestones stay on `device_assignments`, recorded

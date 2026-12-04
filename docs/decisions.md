@@ -6318,6 +6318,67 @@ email on file (D-031), so the rule fails for it at the next cron with an
 send nothing. Checked: the rendered email in the branded frame (screenshot),
 typecheck, lint, build, tests; not yet sent end to end from production.
 
+## D-154 · 2026-12-04 · Headsets travel by courier; the site answers "how much time"; papers get abstracts
+
+The team changed the study's logistics: instead of taking the headset to each
+participant's home at S0 and collecting it at POST, it is posted with a return
+label. The founder's answers (2026-12-04): S0 becomes a one-to-one video call
+with the preparation session in VR; the paper consent travels in the box and is
+sent back signed; the Hub records the courier tracking numbers for both legs.
+
+**Public site (`/clearlight`, es/en/gl).**
+- Section 5's fourth step and the "Uso de las gafas" FAQ say the headset is
+  posted, with a return label and the paper consent, set up together on a
+  one-to-one video call, and sent back by courier at the end.
+- A question from the Nirakara talk ("¿cuánto tiempo hay que dedicarle al
+  día?") gets a direct answer: the first FAQ item under "¿Este estudio puede ser
+  para mí?" is now "Cuánto tiempo hay que dedicarle": 7 sessions of about an hour
+  (45 to 90 minutes), one a week, over about 6 weeks, not daily. The team had
+  suggested "6 sessions, 1 hour, 3 to 4 weeks"; the founder chose the Hub's
+  configured programme (S0 at day -7, S1 to S6 weekly to day 35) so the page and
+  the Hub agree. If the programme changes, this text changes with it.
+- Each research card has two plain-language sentences from its paper's abstract
+  instead of one line (team request, for orientation). The Clear Light pilot's
+  card says it had no comparison group, which is what this trial adds.
+  Paper 4's abstract was read from Semantic Scholar/OpenAlex (Springer requires
+  sign-in); the other three from the publishers and PMC.
+
+**Hub.**
+- **Tracking (migration 0035).** `device_assignments.shipment_tracking` and
+  `return_tracking`, typed in the person's panel in Logística VR, saved together
+  (`setAssignmentTracking`, `logistics.manage`). Letters, digits, spaces and
+  `. _ / -`, at most 64. The audit row `device_assignment.tracking_updated` says
+  which are set, never the values: a courier's tracking page can show where the
+  parcel went, which is the participant's home (same rule as the location, D-143).
+- **Wording.** Staff strings no longer say the headset is handed over or picked
+  up at a visit: Envío / Devolución, "Registrar envío", "Enviar las gafas",
+  "sesión inicial" for the initial visit (whose record, `initial_visits`, is
+  unchanged), "Cuestionario completado", consent "en papel". The device state
+  machine already had SHIPPED and RETURN_IN_TRANSIT; PREPARING → DELIVERED stays
+  for a headset handed over in person, now the exception.
+- **Configuration and messages (`scripts/seed-shipping.ts`)**, through the
+  services so each change is audited: S0 stays the individual DELIVERY session
+  with the consent and initial-session checks, held in VR instead of in person;
+  POST stays the individual PICKUP session with the questionnaire check,
+  ASYNCHRONOUS, renamed "POST · Cuestionario final y devolución"; WhatsApp
+  messages 07 to 10, 22 and 23 rewritten for posting and returning the headset.
+  Nothing in code knows S0 or POST (rule 6).
+
+**Deployment order.** Run migration 0035 before deploying: the logistics page
+selects the whole `device_assignments` row. Then the script (dry run first).
+
+**Not changed:** the published session pages that describe the home visit
+(`s0-preparacion` es/gl, "Qué preparar para nuestra visita"; `s6-preparacion`
+and `s6-integracion` es/gl). They are versioned participant content with their
+own approval and need rewriting in the content editor.
+
+**Settled the same day (founder):** there are no physiological measures any
+more, so message 23 does not mention them; the signed paper consent goes back
+in the box with the headset at the end; the return label is prepaid and the
+courier collects the parcel from the participant's home. The site says "sin
+coste para ti" and message 23 gives the collection date as `{{fecha}}` (the
+POST date).
+
 ## Open questions for researchers
 
 - D-136: the AnumaXR download link and unlock code for messages 24 and 25 —

@@ -17,7 +17,8 @@
  *
  * - DIGITAL is accepted remotely, in the external screening platform, *before*
  *   any datum about the person is collected — their name included (D-031).
- * - PHYSICAL is signed in person at the initial visit and is the one that can
+ * - PHYSICAL is signed on paper (posted with the headset and sent back since
+ *   D-154; in person at the initial visit before) and is the one that can
  *   carry extra authorizations.
  *
  * Deliberately generic. The platform's name is configuration, not a value in

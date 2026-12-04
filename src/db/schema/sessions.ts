@@ -140,7 +140,7 @@ export type SessionAttendance = typeof sessionAttendance.$inferSelect;
 
 /**
  * One participant's own appointment for an INDIVIDUAL session (2026-10-28) —
- * S0's home visit, the POST pickup. The date is the plan; whether the headset
+ * S0's video call (the headset is posted before it), the POST return by courier (D-154). The date is the plan; whether the headset
  * actually changed hands stays on `device_assignments`, recorded by staff.
  * Nothing here is clinical: a date, a place, who set it.
  */

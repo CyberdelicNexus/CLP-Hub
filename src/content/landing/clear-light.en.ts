@@ -179,7 +179,7 @@ export const LANDING_EN: LandingCopy = {
     {
       numeral: "04",
       label: "The program, from home",
-      body: "If you are assigned to the program group, our team will visit you at home at the start of the study to deliver your virtual reality headset and guide you through an initial experience. After that, sessions will take place remotely from your home. At the final session, we will visit again to collect the headset.",
+      body: "If you are assigned to the program group, we will send the virtual reality headset to your home by courier, together with a paper copy of the informed consent for you to sign. In a first one-to-one video call, we will help you set it up and do the preparation session in virtual reality together. After that, all sessions take place remotely from your home. When you finish, you pack the headset and the signed consent in the same box and a courier collects it from your home, at no cost to you.",
     }
     ],
     supporting: "Showing interest does not commit you to take part.",
@@ -222,9 +222,11 @@ export const LANDING_EN: LandingCopy = {
     faq: [
       {
         id: "participar",
-        topic: "What taking part involves",
+        topic: "How much time it takes",
         statements: [
-          "The program has several stages: preparation, video call meetings, and virtual reality sessions. We will explain the duration and the schedule to you before you start.",
+          "If you are assigned to the program group, you will take part in 7 sessions of about an hour (between 45 and 90 minutes), one a week, over about 6 weeks.",
+          "It is not a daily commitment: it is one session a week, from home, by video call or with the virtual reality headset.",
+          "Both groups also answer some short questionnaires during the study. Before you start, we will give you the schedule with the dates.",
         ],
         pending: ES.ELIGIBILITY.faq[0].pending,
       },
@@ -252,7 +254,9 @@ export const LANDING_EN: LandingCopy = {
         id: "gafas",
         topic: "Using the virtual reality headset",
         statements: [
-          "If you are assigned to the program group, a member of the team brings the headset to your home and explains how to use it.",
+          "If you are assigned to the program group, we send the headset to your home by courier, ready to use.",
+          "In a first one-to-one video call, a member of the team explains how to use it and we do the preparation session together.",
+          "When the program ends, a courier collects the headset from your home at no cost to you: the package already includes the return label.",
           "You take part in the entire program from home.",
           "If you have questions during the study, the team helps you.",
         ],
