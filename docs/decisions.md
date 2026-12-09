@@ -6484,6 +6484,35 @@ courier collects the parcel from the participant's home. The site says "sin
 coste para ti" and message 23 gives the collection date as `{{fecha}}` (the
 POST date).
 
+## D-159 · 2026-12-09 · A session's preparation and integration pages show in every cohort on their own
+
+The founder reported that preparation and integration content could not be
+assigned to the sessions in a cohort, and that it should all be assigned
+automatically.
+
+**Cause.** The cohort panel's slots read only *published* pages, in the *staff
+UI's language*. Session pages exist in Spanish and Galician, never English
+(D-135), so with the Hub in English every slot looked empty. "Usar contenido
+existente" did save the link (`contents.session_template_id`), but the slot
+still looked empty afterwards. A page linked to a session but not yet published
+also looked unassigned. The Contenido page was right all along: it always reads
+Spanish.
+
+**Change.** The link on the content *is* the assignment, so there is nothing to
+assign per cohort: every cohort's session shows its preparation and integration
+pages on its own (`listSessionSlotContent`, one read per panel instead of two
+per session). It reads Spanish, the source (D-009), whatever the UI language,
+and shows a page whether or not it is published. A page with no live Spanish
+version is marked "Sin publicar", and its "Ver publicado" and "Copiar enlace"
+buttons are hidden because the public link would 404. The picker's titles are
+read in Spanish too. The picker is still offered for a session with nothing
+linked, and picking a page still *moves* it there from any other session (a
+page belongs to one session). What a cohort actually received is still pinned
+when a session is scheduled (D-027), unchanged.
+
+No data changed: in the CLP study, S0 to S6 already had both pages linked and
+published. POST has none.
+
 ## Open questions for researchers
 
 - D-136: the AnumaXR download link and unlock code for messages 24 and 25 —

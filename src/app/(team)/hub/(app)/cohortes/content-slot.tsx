@@ -37,6 +37,7 @@ export function ContentSlot({
   tone,
   content,
   emptyLabel,
+  unpublishedLabel,
   createHref,
   createLabel,
   editLabel,
@@ -54,8 +55,10 @@ export function ContentSlot({
 }: {
   label: string;
   tone: "mint" | "sky";
-  content: { contentId: string; title: string } | null;
+  content: { contentId: string; title: string; published: boolean } | null;
   emptyLabel: string;
+  /** Shown on a linked page with no live Spanish version yet (D-159). */
+  unpublishedLabel: string;
   createHref: string | null;
   createLabel: string;
   editLabel: string;
@@ -80,9 +83,14 @@ export function ContentSlot({
           <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2">
             <Bookmark className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <span className="min-w-0 truncate text-sm font-medium">{content.title}</span>
+            {content.published ? null : (
+              <span className="ml-auto shrink-0 rounded-full bg-muted px-2 py-0.5 text-[0.7rem] text-muted-foreground">
+                {unpublishedLabel}
+              </span>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
-            {publicPath ? (
+            {publicPath && content.published ? (
               <a
                 href={publicPath}
                 target="_blank"
@@ -93,7 +101,7 @@ export function ContentSlot({
                 {viewLabel}
               </a>
             ) : null}
-            {publicPath ? <CopyLinkButton path={publicPath} label={copyLabel} copiedLabel={copiedLabel} /> : null}
+            {publicPath && content.published ? <CopyLinkButton path={publicPath} label={copyLabel} copiedLabel={copiedLabel} /> : null}
             {canManageContent ? (
               <Link
                 href={`${TEAM_BASE_PATH}/contenido/${content.contentId}`}

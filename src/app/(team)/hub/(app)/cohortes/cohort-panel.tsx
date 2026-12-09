@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { ArrowRight, CalendarDays, ChevronDown, MessageSquare, Pencil, Plus, Trash2 } from "lucide-react";
 import type { StudyContext } from "@/auth/study-context";
 import { StatusBadge } from "@/components/status-badge";
@@ -15,7 +15,6 @@ import { publicPathFor } from "@/domain/content";
 import { assessCohortSize, nextCohortStatus, sizeIsCheckedAt } from "@/domain/cohort";
 import { TASK_PRIORITIES } from "@/domain/automation";
 import { TEAM_BASE_PATH } from "@/domain/navigation";
-import type { Locale } from "@/domain/locale";
 import {
   getCohortDetail,
   listAssignableStaff,
@@ -25,7 +24,7 @@ import {
 } from "@/services/cohorts";
 import { listProgramStages } from "@/services/program-stages";
 import { listSessionTemplates, listSessions } from "@/services/sessions";
-import { getPublishedForSession, listContentsByType } from "@/services/content";
+import { listContentsByType, listSessionSlotContent } from "@/services/content";
 import { listTemplates } from "@/services/communications";
 import { listTasks } from "@/services/automation";
 import { listConsentScopes, listParticipants, listPhysicalConsents } from "@/services/participant-ops";
@@ -74,7 +73,6 @@ import { sessionTone } from "../sesiones/tone";
  */
 export async function CohortPanel({ ctx, cohortId }: { ctx: StudyContext; cohortId: string }) {
   const t = await getTranslations();
-  const locale = await getLocale();
 
   const includeContact = ctx.permissions.has("participants.contact.read");
   const canManage = ctx.permissions.has("cohorts.manage");
@@ -102,6 +100,7 @@ export async function CohortPanel({ ctx, cohortId }: { ctx: StudyContext; cohort
     assignablePrep,
     assignableIntegration,
     studyCohorts,
+    contentByTemplate,
   ] = await Promise.all([
     canManage ? listAssignableStaff(ctx.study.id) : Promise.resolve([]),
     canManage
@@ -116,9 +115,12 @@ export async function CohortPanel({ ctx, cohortId }: { ctx: StudyContext; cohort
     canReadComms ? listTemplates(ctx.study.id, { activeOnly: true }) : Promise.resolve([]),
     canReadTasks ? listTasks(ctx.study.id, { status: "OPEN", limit: 200 }) : Promise.resolve([]),
     canReadTasks ? listCohortNotes(ctx.study.id, cohortId) : Promise.resolve([]),
-    canManageContent ? listContentsByType(ctx.study.id, locale as Locale, "SESSION_PREPARATION") : Promise.resolve([]),
-    canManageContent ? listContentsByType(ctx.study.id, locale as Locale, "SESSION_INTEGRATION") : Promise.resolve([]),
+    // Spanish titles, like the Contenido page: session pages have no English
+    // version, so the UI language would leave every option untitled (D-159).
+    canManageContent ? listContentsByType(ctx.study.id, "es", "SESSION_PREPARATION") : Promise.resolve([]),
+    canManageContent ? listContentsByType(ctx.study.id, "es", "SESSION_INTEGRATION") : Promise.resolve([]),
     listCohorts(ctx.study.id, { scope: ctx.cohortScope }),
+    listSessionSlotContent(ctx.study.id),
   ]);
 
   // The pair (D-116): the cohort whose calendar this one follows, or the one
@@ -187,23 +189,11 @@ export async function CohortPanel({ ctx, cohortId }: { ctx: StudyContext; cohort
       })()
     : null;
 
-  // Each template's published content — what to share going in (prep) and
-  // going out (integration). Not every session needs both: e.g. an opening
-  // orientation may have nothing to prepare for, a closing session nothing
-  // left to integrate. That's an editorial call for staff, not a rule this
-  // code enforces (session identity is configuration, not code — rule 6), so
-  // every slot is simply offered and may stay empty.
-  const content = await Promise.all(
-    templates.map((tpl) =>
-      Promise.all([
-        getPublishedForSession({ sessionCode: tpl.code, type: "SESSION_PREPARATION", locale: locale as Locale }),
-        getPublishedForSession({ sessionCode: tpl.code, type: "SESSION_INTEGRATION", locale: locale as Locale }),
-      ]),
-    ),
-  );
-  const contentByTemplate = new Map(
-    templates.map((tpl, i) => [tpl.id, { prep: content[i][0], integration: content[i][1] }]),
-  );
+  // Each template's content — what to share going in (prep) and going out
+  // (integration). Whatever is linked to the session shows on its own, in
+  // Spanish and published or not (D-159); nobody assigns it per cohort. Not
+  // every session needs both: that's an editorial call for staff, not a rule
+  // this code enforces (rule 6), so a slot may stay empty.
   const scheduledByTemplate = new Map(
     scheduledSessions.filter((s) => s.templateId).map((s) => [s.templateId as string, s]),
   );
@@ -766,6 +756,7 @@ export async function CohortPanel({ ctx, cohortId }: { ctx: StudyContext; cohort
                           tone="mint"
                           content={prep}
                           emptyLabel={t("sessions.noContentPrep")}
+                          unpublishedLabel={t("sessions.contentUnpublished")}
                           createHref={
                             canManageContent
                               ? `${TEAM_BASE_PATH}/contenido?sessionTemplateId=${tpl.id}&type=SESSION_PREPARATION#create`
@@ -790,6 +781,7 @@ export async function CohortPanel({ ctx, cohortId }: { ctx: StudyContext; cohort
                           tone="sky"
                           content={integration}
                           emptyLabel={t("sessions.noContentIntegration")}
+                          unpublishedLabel={t("sessions.contentUnpublished")}
                           createHref={
                             canManageContent
                               ? `${TEAM_BASE_PATH}/contenido?sessionTemplateId=${tpl.id}&type=SESSION_INTEGRATION#create`

@@ -675,6 +675,7 @@
     "noContentIntegration": "Sin contenido de integración todavía.",
     "addContent": "Crear contenido nuevo",
     "editContent": "Editar",
+    "contentUnpublished": "Sin publicar",
     "contentView": "Ver publicado",
     "contentCopyLink": "Copiar enlace",
     "contentLinkCopied": "Copiado",

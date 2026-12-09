@@ -166,6 +166,77 @@ export async function listContents(studyId: string, locale: PublicLocale): Promi
   });
 }
 
+export interface SessionSlotContent {
+  contentId: string;
+  /** The live Spanish title, else the working draft's, else the key. */
+  title: string;
+  /** Whether a Spanish version is live — only then does the public link work. */
+  published: boolean;
+}
+
+/**
+ * Each session template's preparation and integration content, for the
+ * cohort panel's slots (D-159). The link on the content
+ * (`contents.session_template_id`) IS the assignment, so whatever is linked
+ * shows — published or not — and it's read in Spanish, the source (D-009,
+ * D-135), whatever language the staff UI is in. Before this the panel read
+ * only published pages in the UI's language, so with the Hub in English every
+ * slot looked empty, and assigning a page "did nothing".
+ *
+ * If two items of one type point at the same session (nothing forbids it),
+ * the one with a live version wins, then the first by key.
+ */
+export async function listSessionSlotContent(
+  studyId: string,
+): Promise<Map<string, { prep: SessionSlotContent | null; integration: SessionSlotContent | null }>> {
+  const db = getDb();
+  const rows = await db
+    .select({ id: contents.id, type: contents.type, key: contents.key, templateId: contents.sessionTemplateId })
+    .from(contents)
+    .where(
+      and(
+        eq(contents.studyId, studyId),
+        inArray(contents.type, ["SESSION_PREPARATION", "SESSION_INTEGRATION"]),
+      ),
+    )
+    .orderBy(asc(contents.key));
+
+  const linked = rows.filter((r) => r.templateId);
+  const slots = new Map<string, { prep: SessionSlotContent | null; integration: SessionSlotContent | null }>();
+  if (linked.length === 0) return slots;
+
+  const versions = await db
+    .select({ contentId: contentVersions.contentId, status: contentVersions.status, title: contentVersions.title })
+    .from(contentVersions)
+    .where(
+      and(
+        inArray(
+          contentVersions.contentId,
+          linked.map((r) => r.id),
+        ),
+        eq(contentVersions.locale, "es"),
+        inArray(contentVersions.status, ["PUBLISHED", "DRAFT", "REVIEW"]),
+      ),
+    )
+    .orderBy(desc(contentVersions.versionNumber));
+
+  for (const row of linked) {
+    const mine = versions.filter((v) => v.contentId === row.id);
+    const live = mine.find((v) => v.status === "PUBLISHED");
+    const candidate: SessionSlotContent = {
+      contentId: row.id,
+      title: live?.title ?? mine[0]?.title ?? row.key,
+      published: Boolean(live),
+    };
+    const slot = slots.get(row.templateId as string) ?? { prep: null, integration: null };
+    const field = row.type === "SESSION_PREPARATION" ? "prep" : "integration";
+    const current = slot[field];
+    if (!current || (!current.published && candidate.published)) slot[field] = candidate;
+    slots.set(row.templateId as string, slot);
+  }
+  return slots;
+}
+
 /** `listContents` filtered to one session-content type — for a picker that lets
  * staff assign an EXISTING content item to a session slot (2026-09-19), rather
  * than only ever authoring a new one. */
