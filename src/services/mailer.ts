@@ -14,7 +14,8 @@ import { logger } from "@/lib/logger";
  */
 export type MailResult =
   | { ok: true }
-  | { ok: false; reason: "not_configured" | "rejected" | "network" };
+  /** not_allowed: blocked by MAIL_ALLOWED_RECIPIENTS (test environments), never sent to the provider. */
+  | { ok: false; reason: "not_configured" | "not_allowed" | "rejected" | "network" };
 
 export interface MailInput {
   to: readonly string[];
@@ -94,7 +95,7 @@ export async function sendMail(input: MailInput): Promise<MailResult> {
     to = input.to.filter((a) => allowed.has(a.trim().toLowerCase()));
     if (to.length === 0) {
       logger.info({ event: "mail.not_allowed" }, "no recipient on the allowlist; message not sent");
-      return { ok: false, reason: "rejected" };
+      return { ok: false, reason: "not_allowed" };
     }
   }
   const subject = input.subject;

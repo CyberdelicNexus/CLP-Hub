@@ -29,6 +29,7 @@ import {
   recordEligibilityMove,
   scheduleScreening,
   setEnrollmentStatus,
+  setParticipantArchived,
   setParticipantContactEmail,
   setParticipantContactName,
   setParticipantContactPhone,
@@ -636,4 +637,44 @@ export async function setParticipantCodeAction(
   revalidatePath(`${TEAM_BASE_PATH}/solicitudes`);
   revalidatePath(`${TEAM_BASE_PATH}/cohortes`);
   return { ok: true };
+}
+
+// --- Archive (D-162) ----------------------------------------------------------
+
+const archiveSchema = z.object({
+  participantId: uuid,
+  archived: z.enum(["on", "off"]),
+});
+
+/**
+ * Archive a participant, or bring them back (D-162): demo accounts, test
+ * entries. Nothing is deleted; archiving also takes them out of their cohort
+ * and cancels what was planned for them.
+ */
+export async function setArchivedAction(_prev: OpState, formData: FormData): Promise<OpState> {
+  const ctx = await getStudyContext();
+  if (!ctx) return { error: "forbidden" };
+
+  const parsed = archiveSchema.safeParse({
+    participantId: formData.get("participantId"),
+    archived: formData.get("archived"),
+  });
+  if (!parsed.success) return { error: "invalid" };
+
+  try {
+    assertPermission(ctx, "participants.manage");
+    await setParticipantArchived({
+      studyId: ctx.study.id,
+      participantId: parsed.data.participantId,
+      actorId: ctx.session.userId,
+      archived: parsed.data.archived === "on",
+    });
+  } catch (err) {
+    return fail(err, "participant.archive");
+  }
+
+  revalidate(parsed.data.participantId);
+  revalidatePath(`${TEAM_BASE_PATH}/cohortes`);
+  revalidatePath(`${TEAM_BASE_PATH}/logistica-vr`);
+  return { error: null, ok: true };
 }

@@ -6,6 +6,7 @@ import {
   uiLocaleEnum,
 } from "./enums";
 import { studies } from "./studies";
+import { users } from "./users";
 
 /**
  * A person in the intake funnel. Participants never authenticate (D-003).
@@ -35,6 +36,12 @@ export const participants = pgTable(
     /** Null means "not yet in the enrollment pipeline" — not the same as CONSENT_PENDING. */
     enrollmentStatus: enrollmentStatusEnum("enrollment_status"),
     locale: uiLocaleEnum("locale").notNull().default("es"),
+    /**
+     * Archived (D-162): out of every list, count and message, never deleted.
+     * For demo accounts and test entries; undone by clearing it.
+     */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    archivedBy: uuid("archived_by").references(() => users.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

@@ -243,7 +243,11 @@
       "sendContinue": "Enviar correo de bienvenida",
       "sendDecline": "Enviar correo de respuesta",
       "previewTitle": "Revisar y enviar el correo",
-      "previewHelp": "Así lo recibirá. Se envía solo a esta persona, y solo al pulsar «Enviar».",
+      "previewHelp": "Así lo recibirá. Puedes cambiar el asunto y el texto si hace falta salirse del guion. Se envía solo a esta persona, y solo al pulsar «Enviar».",
+      "subjectLabel": "Asunto",
+      "bodyLabel": "Mensaje",
+      "editedNote": "Texto modificado: se enviará tal cual. El registro guarda la plantilla e indica que se editó, no el texto editado.",
+      "reset": "Volver al texto original",
       "send": "Enviar",
       "sent": "Correo enviado",
       "sentOn": "Correo enviado el {date}",
@@ -253,6 +257,7 @@
         "forbidden": "No tienes permiso para enviar este correo.",
         "invalid": "No se pudo enviar.",
         "failed": "No se pudo enviar el correo. Inténtalo de nuevo.",
+        "editInvalid": "El asunto y el mensaje no pueden quedar vacíos ni ser tan largos.",
         "notDecided": "La solicitud aún no tiene resultado.",
         "notConfigured": "No hay correo configurado para este resultado.",
         "templateRefused": "La plantilla usa variables que no se pueden enviar automáticamente (solo nombre, código y cohorte).",
@@ -260,6 +265,7 @@
         "mailNotConfigured": "El envío de correo no está configurado en este entorno.",
         "noEmail": "Esta persona no tiene correo electrónico registrado.",
         "missingValues": "Falta algún dato para completar el correo (por ejemplo, el nombre).",
+        "notAllowed": "Este entorno es de pruebas: solo puede enviar correos a las direcciones permitidas (MAIL_ALLOWED_RECIPIENTS) y esta no lo está. No se envió nada.",
         "rejected": "El proveedor de correo rechazó el envío.",
         "network": "No se pudo contactar con el proveedor de correo.",
         "notFound": "No se encontró la solicitud."
@@ -270,6 +276,15 @@
     "subtitle": "Personas registradas en este estudio.",
     "filterLabel": "Filtrar por elegibilidad",
     "all": "Todas",
+    "archive": {
+      "archive": "Archivar",
+      "unarchive": "Recuperar",
+      "confirm": "Sí, archivar",
+      "confirmBody": "Deja de aparecer en listas, recuentos y solicitudes, sale de su cohorte y se cancela lo que tuviera programado; no se le envía nada más. No se borra nada y se puede recuperar, pero la cohorte y los mensajes cancelados no vuelven solos.",
+      "banner": "Archivado el {date}. No aparece en listas ni recuentos y no se le envía nada.",
+      "filter": "Archivados",
+      "filterHelp": "Solo personas archivadas. Abre una para recuperarla."
+    },
     "backToList": "Volver a participantes",
     "openCard": "Abrir a {code}",
     "showProperties": "Mostrar propiedades",
@@ -430,6 +445,7 @@
       "title": "Plan de comunicación",
       "help": "Este grupo no tiene sesiones: recibe los cuestionarios en tres momentos. Pon fecha y hora a cada mensaje. Una vez activados los correos automáticos, los que pueden salir solos se envían a esa hora, uno por persona; el resto queda como recordatorio con el texto listo para copiar.",
       "followedDates": "Fechas de {code}",
+      "notPaired": "Sin cohorte emparejada: para ver aquí las fechas de sus sesiones, elige en «Editar» qué calendario sigue esta cohorte. El plan funciona igual sin ello.",
       "noFollowedDates": "La cohorte que sigue todavía no tiene sesiones programadas.",
       "empty": "Todavía no hay mensajes en el plan.",
       "template": "Mensaje",
@@ -1176,7 +1192,10 @@
       "eligibility_reason__updated": "Motivo de exclusión editado",
       "participant__code_changed": "Código de participante cambiado",
       "study__evaluation_templates_changed": "Correos de la evaluación cambiados",
-      "study_arm__code_prefix_changed": "Letra de código del grupo cambiada"
+      "study_arm__code_prefix_changed": "Letra de código del grupo cambiada",
+      "study_arm__message_plan_changed": "Plan de mensajes del grupo cambiado",
+      "participant__archived": "Participante archivado",
+      "participant__unarchived": "Participante recuperado"
     }
   },
   "logistics": {
@@ -1769,6 +1788,8 @@
     "physicalConsentField": "Este grupo firma también un consentimiento en papel, que llega con las gafas",
     "help": "El código aparece en el historial y no se puede cambiar desde aquí: elígelo con cuidado.",
     "codePrefix": "Letra de código",
+    "messagePlan": "Plan de mensajes, sin sesiones",
+    "messagePlanHelp": "Con «Plan de mensajes», las cohortes de ese grupo no tienen sesiones propias: muestran el plan de mensajes con fecha (el del grupo control) y no esperan gafas, estén o no emparejadas con otra cohorte. Elegir en la cohorte el calendario que sigue es opcional.",
     "codePrefixHelp": "La letra con la que empiezan los códigos de las cohortes de cada grupo (P para intervención, C para control). Vacía: al añadir a alguien a una cohorte de ese grupo, conserva su código."
   }
 }

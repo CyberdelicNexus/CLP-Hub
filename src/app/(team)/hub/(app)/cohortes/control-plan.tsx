@@ -32,7 +32,8 @@ export async function ControlPlan({
 }: {
   ctx: StudyContext;
   cohortId: string;
-  followsCohort: { id: string; code: string; name: string };
+  /** Null while the cohort is not paired yet (D-161): no dates to show. */
+  followsCohort: { id: string; code: string; name: string } | null;
 }) {
   const t = await getTranslations();
   const canManage = ctx.permissions.has("communications.manage");
@@ -42,7 +43,7 @@ export async function ControlPlan({
   const [plan, templates, followedSessions, followUp, activation] = await Promise.all([
     listCohortPlan(ctx.study.id, cohortId),
     listTemplates(ctx.study.id, { activeOnly: true }),
-    listSessions(ctx.study.id, { scope: ctx.cohortScope, cohortId: followsCohort.id }),
+    followsCohort ? listSessions(ctx.study.id, { scope: ctx.cohortScope, cohortId: followsCohort.id }) : Promise.resolve([]),
     listFollowUp(ctx.study.id, cohortId, { includeContact }),
     getCohortPlanActivation(ctx.study.id, cohortId),
   ]);
@@ -116,13 +117,20 @@ export async function ControlPlan({
           }}
         />
         <div className="rounded-xl bg-muted/40 p-3">
-          <p className="mb-2 flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            <CalendarDays className="size-3.5" aria-hidden />
-            <Link href={`${TEAM_BASE_PATH}/cohortes?cohorte=${followsCohort.id}`} className="hover:underline">
-              {t("cohorts.plan.followedDates", { code: followsCohort.code })}
-            </Link>
-          </p>
-          {followedSessions.length === 0 ? (
+          {followsCohort ? (
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              <CalendarDays className="size-3.5" aria-hidden />
+              <Link href={`${TEAM_BASE_PATH}/cohortes?cohorte=${followsCohort.id}`} className="hover:underline">
+                {t("cohorts.plan.followedDates", { code: followsCohort.code })}
+              </Link>
+            </p>
+          ) : null}
+          {!followsCohort ? (
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <CalendarDays className="size-3.5" aria-hidden />
+              {t("cohorts.plan.notPaired")}
+            </p>
+          ) : followedSessions.length === 0 ? (
             <p className="text-xs text-muted-foreground">{t("cohorts.plan.noFollowedDates")}</p>
           ) : (
             <ul className="flex flex-wrap gap-1.5">

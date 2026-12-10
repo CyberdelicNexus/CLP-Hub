@@ -52,6 +52,7 @@ export default async function ParticipantsPage({
     responsable?: string;
     residencia?: string;
     vista?: string;
+    archivados?: string;
   }>;
 }) {
   const ctx = await getStudyContext();
@@ -71,6 +72,8 @@ export default async function ParticipantsPage({
   const residence = includeContact && isResidenceFilter(params.residencia) ? params.residencia : undefined;
   const canManageScreening = ctx.permissions.has("screening.manage");
   const canManageParticipant = ctx.permissions.has("participants.manage");
+  // Archived people (D-162) show only in their own view, to find and restore them.
+  const showArchived = params.archivados === "1";
 
   const [rows, cohortOptions, armOptions, staffOptions, reasons] = await Promise.all([
     listParticipants(ctx.study.id, {
@@ -84,6 +87,7 @@ export default async function ParticipantsPage({
       armId: params.grupo,
       responsibleUserId: params.responsable,
       residence,
+      archived: showArchived,
     }),
     // Cohort options respect the caller's cohort scope, so a facilitator cannot
     // discover cohorts they do not staff through a filter dropdown (D-022).
@@ -131,6 +135,7 @@ export default async function ParticipantsPage({
       grupo: params.grupo,
       responsable: params.responsable,
       residencia: residence,
+      archivados: showArchived ? "1" : undefined,
     };
     current[key] = value;
     for (const [k, v] of Object.entries(current)) if (v) next.set(k, v);
@@ -190,7 +195,15 @@ export default async function ParticipantsPage({
               label={t(`participants.enrollment.${st}`)}
             />
           ))}
+          <FilterChip
+            href={withParam("archivados", showArchived ? undefined : "1")}
+            active={showArchived}
+            label={t("participants.archive.filter")}
+          />
         </nav>
+        {showArchived ? (
+          <p className="text-xs text-muted-foreground">{t("participants.archive.filterHelp")}</p>
+        ) : null}
 
         {/*
           Cohort, arm and responsible are dropdowns rather than chip rows: they

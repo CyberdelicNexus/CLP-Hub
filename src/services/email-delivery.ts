@@ -46,7 +46,7 @@ export interface AutomaticTemplate {
   audience: CommunicationAudience;
 }
 
-export type RecipientFailure = "noEmail" | "missingValues" | "rejected" | "network" | "notFound";
+export type RecipientFailure = "noEmail" | "missingValues" | "notAllowed" | "rejected" | "network" | "notFound";
 
 export type DeliveryResult =
   /** No sender configured. Nothing was attempted and nothing was claimed. */
@@ -72,10 +72,23 @@ export async function deliverAutomaticEmail(params: {
    * the row and the audit name them instead of SYSTEM. Same variable limits.
    */
   sentBy?: string;
+  /**
+   * D-163: the person who pressed "send" changed the wording in the preview.
+   * Sent instead of the template's subject and body, through the same
+   * variable checks and rendering. Only with `sentBy`. The record still holds
+   * the template's body (D-039: a rendered message is never stored; edited
+   * text would carry the name), and the audit row says it was edited.
+   */
+  override?: { subject: string; body: string };
 }): Promise<DeliveryResult> {
   const { studyId, actionId, ruleKey, template, sentBy } = params;
+  const override = sentBy ? params.override : undefined;
+  const subject = override?.subject ?? template.nameEs;
+  const body = override?.body ?? template.bodyEs;
 
-  const problem = automaticTemplateProblem(template);
+  // An edited body is checked like a template: only the always-known variables.
+  const problem =
+    automaticTemplateProblem(template) ?? (override ? automaticTemplateProblem({ ...template, bodyEs: body }) : null);
   if (problem) return { kind: "templateRefused", problem };
   if (!isMailConfigured()) return { kind: "notConfigured" };
 
@@ -110,7 +123,7 @@ export async function deliverAutomaticEmail(params: {
       includeContact: true,
       timezone: study?.timezone ?? "Europe/Madrid",
     });
-    const rendered = renderTemplate(template.bodyEs, values, { canReadContact: true });
+    const rendered = renderTemplate(body, values, { canReadContact: true });
     if (rendered.missing.length > 0) {
       failures.push({ participantCode: person.code, reason: "missingValues" });
       continue;
@@ -118,9 +131,9 @@ export async function deliverAutomaticEmail(params: {
 
     const sent = await sendMail({
       to: [person.email],
-      subject: template.nameEs,
+      subject,
       text: rendered.text,
-      html: participantMessage({ subject: template.nameEs, body: rendered.text }),
+      html: participantMessage({ subject, body: rendered.text }),
       attachments: [logoAttachment()],
       replyTo: study?.contactEmail ?? undefined,
       idempotencyKey: `action-${actionId}-${participantId}`,
@@ -128,7 +141,8 @@ export async function deliverAutomaticEmail(params: {
     if (!sent.ok) {
       failures.push({
         participantCode: person.code,
-        reason: sent.reason === "not_configured" ? "rejected" : sent.reason,
+        reason:
+          sent.reason === "not_configured" ? "rejected" : sent.reason === "not_allowed" ? "notAllowed" : sent.reason,
       });
       continue;
     }
@@ -163,6 +177,7 @@ export async function deliverAutomaticEmail(params: {
           templateVersion: template.version,
           channel: template.channel,
           ruleKey,
+          ...(override ? { editedBeforeSend: true } : {}),
           ...(sentBy ? {} : { scheduledActionId: actionId }),
         },
       });

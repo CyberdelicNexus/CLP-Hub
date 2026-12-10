@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, countDistinct, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, count, countDistinct, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
   applications,
@@ -80,6 +80,14 @@ export interface StudyFlowCounts {
   eligibleNotAllocated: number;
 }
 
+/**
+ * Leaves archived people out (D-162): demo accounts and test entries are not
+ * part of the study's flow. `column` is a participant id column.
+ */
+function notArchived(column: unknown) {
+  return sql`not exists (select 1 from participants pa where pa.id = ${column} and pa.archived_at is not null)`;
+}
+
 export async function getStudyFlowCounts(studyId: string): Promise<StudyFlowCounts> {
   const db = getDb();
 
@@ -98,23 +106,31 @@ export async function getStudyFlowCounts(studyId: string): Promise<StudyFlowCoun
         people: countDistinct(applications.participantId),
       })
       .from(applications)
-      .where(eq(applications.studyId, studyId)),
+      .where(and(eq(applications.studyId, studyId), notArchived(applications.participantId))),
 
     db
       .select({ n: countDistinct(screenings.participantId) })
       .from(screenings)
-      .where(and(eq(screenings.studyId, studyId), eq(screenings.status, "COMPLETED"))),
+      .where(
+        and(eq(screenings.studyId, studyId), eq(screenings.status, "COMPLETED"), notArchived(screenings.participantId)),
+      ),
 
     db
       .select({ status: screenings.status, n: count() })
       .from(screenings)
-      .where(and(eq(screenings.studyId, studyId), inArray(screenings.status, ["NO_SHOW", "CANCELLED", "SCHEDULED"])))
+      .where(
+        and(
+          eq(screenings.studyId, studyId),
+          inArray(screenings.status, ["NO_SHOW", "CANCELLED", "SCHEDULED"]),
+          notArchived(screenings.participantId),
+        ),
+      )
       .groupBy(screenings.status),
 
     db
       .select({ status: participants.eligibilityStatus, n: count() })
       .from(participants)
-      .where(eq(participants.studyId, studyId))
+      .where(and(eq(participants.studyId, studyId), isNull(participants.archivedAt)))
       .groupBy(participants.eligibilityStatus),
 
     // Exclusions are counted from the screening that recorded them, not from the
@@ -136,6 +152,7 @@ export async function getStudyFlowCounts(studyId: string): Promise<StudyFlowCoun
         and(
           eq(screenings.studyId, studyId),
           eq(screenings.result, "INELIGIBLE"),
+          notArchived(screenings.participantId),
           sql`${screenings.completedAt} = (
             select max(s2.completed_at) from screenings s2
             where s2.participant_id = ${screenings.participantId}
@@ -164,7 +181,11 @@ export async function getStudyFlowCounts(studyId: string): Promise<StudyFlowCoun
       .from(studyArms)
       .leftJoin(
         randomizations,
-        and(eq(randomizations.armId, studyArms.id), eq(randomizations.studyId, studyId)),
+        and(
+          eq(randomizations.armId, studyArms.id),
+          eq(randomizations.studyId, studyId),
+          notArchived(randomizations.participantId),
+        ),
       )
       .leftJoin(
         participantCohortAssignments,
@@ -183,6 +204,7 @@ export async function getStudyFlowCounts(studyId: string): Promise<StudyFlowCoun
       .where(
         and(
           eq(participants.studyId, studyId),
+          isNull(participants.archivedAt),
           eq(participants.eligibilityStatus, "ELIGIBLE"),
           sql`not exists (
             select 1 from randomizations r where r.participant_id = ${participants.id}

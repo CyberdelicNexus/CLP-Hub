@@ -93,6 +93,8 @@ also needs the email variables below.
 **Order matters for migration 0026** (D-116): run `npm run db:migrate` against
 the deployment's database *before* the code that reads the new columns is
 deployed, or the team pages that read them answer 500.
+The same holds for 0036 (D-155 to D-158), 0037 (D-161) and 0038 (D-162): the
+cohort, settings and participant pages select their new columns.
 
 ## Email (inquiry inbox, D-088)
 

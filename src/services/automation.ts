@@ -370,6 +370,18 @@ async function loadScopeContext(executor: DbExecutor, subject: Subject): Promise
   return { cohort: { id: cohort.id, armId: cohort.armId }, partners, sessionTemplateId };
 }
 
+/**
+ * Cancel every still-open action about one participant, inside the caller's
+ * transaction: archiving someone (D-162) leaves nothing planned for them.
+ */
+export async function cancelOpenActionsForParticipant(
+  executor: DbExecutor,
+  studyId: string,
+  participantId: string,
+): Promise<number> {
+  return cancelOpenActionsFor(executor, studyId, { kind: "PARTICIPANT", id: participantId });
+}
+
 /** Cancel every still-open action pointing at this subject. */
 async function cancelOpenActionsFor(
   executor: DbExecutor,
@@ -495,15 +507,17 @@ export async function gatherFacts(
 
   if (participantId) {
     const [participant] = await executor
-      .select({ enrollmentStatus: participants.enrollmentStatus })
+      .select({ enrollmentStatus: participants.enrollmentStatus, archivedAt: participants.archivedAt })
       .from(participants)
       .where(eq(participants.id, participantId))
       .limit(1);
 
     const enrollment = participant?.enrollmentStatus ?? null;
     // Active means still in the study. Not a judgement — the two statuses that
-    // end a participant's involvement are the two the team set themselves.
-    facts.participantActive = enrollment !== "WITHDRAWN" && enrollment !== "COMPLETED";
+    // end a participant's involvement are the two the team set themselves,
+    // and an archived person (D-162) is out of everything.
+    facts.participantActive =
+      enrollment !== "WITHDRAWN" && enrollment !== "COMPLETED" && !participant?.archivedAt;
     facts.participantEnrolled =
       enrollment === "ENROLLED" || enrollment === "RANDOMIZED" || enrollment === "COHORT_ASSIGNED";
 
@@ -843,6 +857,7 @@ async function automaticRecipients(action: ScheduledAction): Promise<string[]> {
       and(
         eq(participantCohortAssignments.cohortId, cohortId),
         isNull(participantCohortAssignments.removedAt),
+        isNull(participants.archivedAt),
       ),
     );
   // The same reading as `participantActive`: someone who withdrew or finished

@@ -243,7 +243,11 @@
       "sendContinue": "Send welcome email",
       "sendDecline": "Send reply email",
       "previewTitle": "Review and send the email",
-      "previewHelp": "This is what they will receive. It goes only to this person, and only when you press “Send”.",
+      "previewHelp": "This is what they will receive. You can change the subject and text if it needs to go off script. It goes only to this person, and only when you press “Send”.",
+      "subjectLabel": "Subject",
+      "bodyLabel": "Message",
+      "editedNote": "Text changed: it will be sent as it is. The record keeps the template and notes that it was edited, not the edited text.",
+      "reset": "Back to the original text",
       "send": "Send",
       "sent": "Email sent",
       "sentOn": "Email sent on {date}",
@@ -253,6 +257,7 @@
         "forbidden": "You may not send this email.",
         "invalid": "Could not send.",
         "failed": "The email could not be sent. Try again.",
+        "editInvalid": "The subject and message cannot be empty or that long.",
         "notDecided": "The application has no outcome yet.",
         "notConfigured": "No email is configured for this outcome.",
         "templateRefused": "The template uses variables that cannot be sent automatically (only name, code and cohort).",
@@ -260,6 +265,7 @@
         "mailNotConfigured": "Email sending is not configured in this environment.",
         "noEmail": "This person has no email address on file.",
         "missingValues": "A value needed by the email is missing (for example, the name).",
+        "notAllowed": "This is a test environment: it can only email the allowed addresses (MAIL_ALLOWED_RECIPIENTS), and this one is not on the list. Nothing was sent.",
         "rejected": "The email provider refused the message.",
         "network": "The email provider could not be reached.",
         "notFound": "Application not found."
@@ -270,6 +276,15 @@
     "subtitle": "People registered in this study.",
     "filterLabel": "Filter by eligibility",
     "all": "All",
+    "archive": {
+      "archive": "Archive",
+      "unarchive": "Restore",
+      "confirm": "Yes, archive",
+      "confirmBody": "They leave lists, counts and applications, are taken out of their cohort, and anything planned for them is cancelled; nothing more is sent to them. Nothing is deleted and they can be restored, but the cohort and cancelled messages do not come back on their own.",
+      "banner": "Archived on {date}. Not shown in lists or counts, and nothing is sent to them.",
+      "filter": "Archived",
+      "filterHelp": "Archived people only. Open one to restore them."
+    },
     "backToList": "Back to participants",
     "openCard": "Open {code}",
     "showProperties": "Show properties",
@@ -430,6 +445,7 @@
       "title": "Communication plan",
       "help": "This group has no sessions: it receives the questionnaires at three moments. Give each message a date and time. Once automatic emails are switched on, those that can go out on their own are sent at that time, one per person; the rest stay as reminders with the text ready to copy.",
       "followedDates": "Dates of {code}",
+      "notPaired": "Not paired: to see its session dates here, choose in \"Edit\" which calendar this cohort follows. The plan works the same without it.",
       "noFollowedDates": "The followed cohort has no sessions scheduled yet.",
       "empty": "No messages in the plan yet.",
       "template": "Message",
@@ -1176,7 +1192,10 @@
       "eligibility_reason__updated": "Exclusion reason edited",
       "participant__code_changed": "Participant code changed",
       "study__evaluation_templates_changed": "Evaluation emails changed",
-      "study_arm__code_prefix_changed": "Group code letter changed"
+      "study_arm__code_prefix_changed": "Group code letter changed",
+      "study_arm__message_plan_changed": "Group message plan changed",
+      "participant__archived": "Participant archived",
+      "participant__unarchived": "Participant restored"
     }
   },
   "logistics": {
@@ -1769,6 +1788,8 @@
     "physicalConsentField": "This group also signs a paper consent, sent with the headset",
     "help": "The code appears in the history and cannot be changed here: choose it carefully.",
     "codePrefix": "Code letter",
+    "messagePlan": "Message plan, no sessions",
+    "messagePlanHelp": "With \"Message plan\", that group's cohorts have no sessions of their own: they show the dated message plan (the control group's) and expect no headsets, paired with another cohort or not. Choosing the calendar a cohort follows stays optional.",
     "codePrefixHelp": "The letter each group's cohort codes start with (P for intervention, C for control). Empty: someone added to that group's cohort keeps their code."
   }
 }

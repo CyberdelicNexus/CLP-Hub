@@ -109,6 +109,8 @@ export function ContactField({
     <form action={action} className="flex flex-wrap items-center gap-1.5">
       <input type="hidden" name="participantId" value={participantId} />
       <Input
+        // Remounts when the saved value changes (Base UI warns otherwise).
+        key={value ?? ""}
         name={field}
         type={inputType}
         autoFocus

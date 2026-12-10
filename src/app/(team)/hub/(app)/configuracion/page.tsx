@@ -34,7 +34,7 @@ import {
   ToggleProgramStageForm,
   ToggleSessionTemplateForm,
 } from "./program-forms";
-import { ArmCodePrefixForm, CreateArmForm, EvaluationTemplatesForm } from "./arm-forms";
+import { ArmCodePrefixForm, ArmMessagePlanForm, CreateArmForm, EvaluationTemplatesForm } from "./arm-forms";
 import { CreateRuleForm, StudySettingsForm, ToggleRuleForm } from "./settings-forms";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -384,7 +384,12 @@ export default async function SettingsPage() {
                   {a.requiresPhysicalConsent ? (
                     <StatusBadge tone="neutral">{t("arms.physicalConsent")}</StatusBadge>
                   ) : null}
-                  <span className="ml-auto">
+                  <span className="ml-auto flex flex-wrap items-center gap-4">
+                    <ArmMessagePlanForm
+                      armId={a.id}
+                      enabled={a.messagePlan}
+                      labels={{ ...labels, messagePlan: t("arms.messagePlan") }}
+                    />
                     <ArmCodePrefixForm
                       armId={a.id}
                       prefix={a.participantCodePrefix}
@@ -395,6 +400,7 @@ export default async function SettingsPage() {
               ))}
             </ul>
           )}
+          <p className="text-xs text-muted-foreground">{t("arms.messagePlanHelp")}</p>
           <p className="text-xs text-muted-foreground">{t("arms.codePrefixHelp")}</p>
           <div className="border-t border-border pt-4">
             <h3 className="mb-3 text-sm font-medium">{t("arms.create")}</h3>

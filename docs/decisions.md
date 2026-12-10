@@ -6513,6 +6513,113 @@ when a session is scheduled (D-027), unchanged.
 No data changed: in the CLP study, S0 to S6 already had both pages linked and
 published. POST has none.
 
+## D-160 · 2026-12-10 · No "Evaluación" entry in the menu
+
+Since D-155 the evaluation is recorded on the Solicitudes card, and the founder
+still saw the Evaluación tab. It is gone from the team menu (`TEAM_NAV`). The
+page itself stays at `/hub/evaluacion`, behind `screening.read` as before, so
+nothing that links there breaks; it can be deleted once nobody uses it.
+
+## D-161 · 2026-12-10 · An arm can give its cohorts the message plan instead of sessions
+
+The founder: the control group's template (the dated message plan, D-136,
+D-158) showed in the Demo study but not in the main one. A cohort showed the
+plan only once it was paired with the cohort whose calendar it follows
+(D-116). Demo's control cohorts were paired; CLP's "Demo Control" was not, so
+it showed the session timeline.
+
+- **`study_arms.message_plan` (migration 0037).** "Plan de mensajes, sin
+  sesiones", a checkbox per arm in Configuración → Grupos, audited as
+  `study_arm.message_plan_changed`. A cohort in such an arm shows the plan
+  straight away, paired or not. Pairing still works on its own and still
+  times the D-116 rules; it is now optional for the plan.
+- **No headsets.** Logística VR already left paired cohorts out; it now also
+  leaves out cohorts of a message-plan arm.
+- **Unpaired.** The plan's "Fechas de …" box says the cohort is not paired and
+  how to pair it; the plan itself works the same.
+- **Configuration, not a rule (rule 6).** Nothing in code knows which arm is
+  the control group. The migration switches the setting on only for arms that
+  already had a paired cohort (Demo's Grupo Control), so nothing that showed
+  the plan stops. CLP's Grupo Control is switched on by a researcher in
+  Configuración.
+
+## D-162 · 2026-12-10 · Participants can be archived
+
+The founder asked for an archive button on participants, to clear out demo
+accounts and others. Archiving hides; it never deletes. The research record
+(consents, screenings, allocation, audit trail) stays exactly as it was.
+
+- **`participants.archived_at` / `archived_by` (migration 0038).** "Archivar"
+  on the participant's page, behind `participants.manage`, asks once more and
+  says what it does. "Recuperar" undoes it. Audited as `participant.archived` /
+  `participant.unarchived`, with the cohort left and the number of cancelled
+  actions.
+- **One transaction.** Archiving also takes the person out of their current
+  cohort (`cohort_assignment.removed`, reason `participant_archived`) and
+  cancels every action still planned for them. Restoring clears the flag only:
+  no cohort, and cancelled actions stay cancelled, because putting someone
+  back in a cohort is a decision a person makes again.
+- **Where they disappear.** The participants list and board, the cohort
+  "add member" list (same query), Solicitudes, the evaluation queue, the
+  overview tiles and the study-flow counts. The Participantes page has an
+  "Archivados" chip to find and restore them. The automation processor treats
+  an archived person as not active and leaves them out of cohort recipients,
+  so nothing is sent to them even if something was planned by another path.
+- **Not changed.** The audit log and anything already sent stay as they are.
+  An archived person's code stays taken.
+
+## D-163 · 2026-12-10 · The evaluation email can be edited in its preview; the allowlist says so
+
+**Editing (founder: "enable the capability to edit the message on that modal
+too in case it needs to go off script").** The preview from D-156 now has an
+editable subject and message, filled from the configured template with the
+first name in place. Unchanged, the template goes out exactly as before.
+Changed, the edited wording goes out instead, through the same single path
+(`deliverAutomaticEmail`, new `override`, honoured only when a person is the
+sender):
+
+- The edited message is checked like a template: only the always-known
+  variables, so a leftover `{{codigo}}` is filled in and a `{{fecha}}` is
+  refused. The subject loses line breaks; empty, or over 200 / 10,000
+  characters, is refused (`editInvalid`).
+- **What is recorded.** D-039 still holds: `communications.template_body`
+  keeps the template, never the edited text, because the edit carries the
+  person's name. The audit row (`communication.sent_by_staff`) gains
+  `editedBeforeSend: true`, so the record says the wording differed but not
+  how. The preview says so before sending. If the team needs the edited text
+  kept, that is a change to D-039 and its own decision.
+- "Volver al texto original" restores the template text.
+
+**"El proveedor de correo rechazó el envío" in a test environment.** With
+`MAIL_ALLOWED_RECIPIENTS` set (staging), an address not on the list was never
+sent to Resend, but was reported as a rejection by the provider. The mailer
+now returns `not_allowed`, and the card says the environment only emails the
+allowed addresses and nothing was sent. The inquiry reply keeps its existing
+wording for this case. Production should leave `MAIL_ALLOWED_RECIPIENTS`
+unset and use a verified sending domain (not `onboarding@resend.dev`).
+
+**Base UI warning.** "A component is changing the default value state of an
+uncontrolled FieldControl": inputs whose saved value changes while they stay
+mounted (the group's code letter, a participant's contact field, a visit's
+location) are now keyed on that value, as the cohort edit form already was.
+
+## D-164 · 2026-12-10 · The email logo's orb is drawn in CSS
+
+A test email showed the logo as a white square with a dark centre on the
+founder's phone. The logo file is the black version; the phone's mail app ran
+a dark-mode filter over the image (lightness flipped, hue kept) while leaving
+the already-dark email alone.
+
+- The 44px logo is now a cell: black background plus a radial gradient whose
+  stops were sampled from `public/brand/logo.png`
+  (`LOGO_ORB_GRADIENT`). Those filters leave backgrounds alone.
+- Outlook on Windows cannot draw CSS gradients: it gets the inline `cid:`
+  image through `<!--[if mso]>`. Other clients reference the same image
+  hidden, so it is not listed as an attachment.
+- D-119 still holds: nothing is fetched from a server, so no request reports
+  that an email was opened. Whether a client strips `radial-gradient` and
+  shows a plain black square is to be checked on the team's phones.
+
 ## Open questions for researchers
 
 - D-136: the AnumaXR download link and unlock code for messages 24 and 25 —

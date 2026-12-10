@@ -18,7 +18,7 @@ Enums: `staff_role`, `study_status`, `ui_locale`, `audit_actor_type`. Every enum
 
 | Table | Purpose | Notes |
 |---|---|---|
-| `participants` | People in the intake funnel | `code` from `participant_code_seq` (D-016); `recruitment_status` only — eligibility/enrollment are Phase 2 |
+| `participants` | People in the intake funnel | `code` from `participant_code_seq` (D-016); `recruitment_status` only — eligibility/enrollment are Phase 2. `archived_at` hides someone from lists, counts and messages without deleting anything (D-162) |
 | `participant_contacts` | Category A identity, 1:1 with participant | Gated by `participants.contact.read`; unique `(study_id, email_normalized)` enforces duplicate linking (D-013); `residence_country` is an ISO alpha-2 code from the public form (D-153) |
 | `application_questions` | Per-study form configuration | Operational questions only (D-014); Spanish label required |
 | `applications` | One submission | `status` is operational triage, **not** an eligibility decision |
@@ -45,7 +45,7 @@ Phase 2 code path can set them (D-017).
 
 | Table | Purpose | Notes |
 |---|---|---|
-| `study_arms` | Arm configuration | Labels only. **No allocation ratio column** — this system does not allocate. `participant_code_prefix` (one letter, P / C) builds cohort codes (D-157) |
+| `study_arms` | Arm configuration | Labels only. **No allocation ratio column** — this system does not allocate. `participant_code_prefix` (one letter, P / C) builds cohort codes (D-157). `message_plan`: its cohorts have no sessions and show the dated message plan (D-161) |
 | `cohorts` | Group lifecycle | Forward-only status (D-023); capacity is informational. `number` (unique per arm) builds member codes (D-157); `plan_activated_at` gates automatic plan emails (D-158) |
 | `cohort_staff` | Who runs which cohort | Historical; also the narrowing behind `cohorts.read.all` (D-022) |
 | `participant_cohort_assignments` | Membership | Historical; one active cohort per participant |

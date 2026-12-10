@@ -18,7 +18,9 @@ export const TEAM_NAV: readonly NavSection[] = [
   { key: "inquiries", path: "consultas", permissions: ["inquiries.manage"] },
   { key: "applications", path: "solicitudes", permissions: ["applications.read"] },
   { key: "participants", path: "participantes", permissions: ["participants.read"] },
-  { key: "screening", path: "evaluacion", permissions: ["screening.read"] },
+  // No "Evaluación" entry (D-160): the evaluation is recorded on the
+  // Solicitudes card since D-155. The page stays reachable at /hub/evaluacion,
+  // behind screening.read, for anything still linking to it.
   // Sessions and communications stay folded into the cohort workspace
   // (D-068, 2026-09-18) — every role that could see either also has
   // cohorts.read, so nothing is stranded there. Content came back as its own

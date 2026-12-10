@@ -55,6 +55,11 @@ export interface ApplicationCardLabels {
     sendDecline: string;
     previewTitle: string;
     previewHelp: string;
+    /** D-163: editing the wording in the preview. */
+    subjectLabel: string;
+    bodyLabel: string;
+    editedNote: string;
+    reset: string;
     send: string;
     sent: string;
     sentOn: string;
@@ -538,18 +543,17 @@ function EvaluationEmailButton({
           <DialogTitle>{labels.email.previewTitle}</DialogTitle>
         </DialogHeader>
         <p className="text-xs text-muted-foreground">{labels.email.previewHelp}</p>
-        <div className="max-h-[50vh] space-y-2 overflow-y-auto rounded-xl bg-muted/50 p-3">
-          <p className="text-sm font-semibold">{preview.subject}</p>
-          <p className="text-sm whitespace-pre-line">{body}</p>
-        </div>
-        <div className="flex justify-end">
-          <Button
-            size="sm"
-            className="gap-1.5"
-            disabled={pending}
-            onClick={() =>
+        {/* Keyed on opening, so each preview starts from the configured text. */}
+        {open ? (
+          <EditableEmail
+            key={applicationId}
+            initialSubject={preview.subject}
+            initialBody={body}
+            pending={pending}
+            labels={labels}
+            onSend={(edited) =>
               startTransition(async () => {
-                const result = await sendEvaluationEmailAction(applicationId);
+                const result = await sendEvaluationEmailAction(applicationId, edited);
                 if (result.ok) {
                   toast.success(labels.email.sent);
                   setOpen(false);
@@ -558,13 +562,91 @@ function EvaluationEmailButton({
                 }
               })
             }
-          >
-            <CheckCircle2 className="size-3.5" aria-hidden />
-            {pending ? labels.submitting : labels.email.send}
-          </Button>
-        </div>
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * The preview's subject and body, editable in case the message has to go off
+ * script (D-163). Unchanged, the configured template is sent as always;
+ * changed, the edited wording is sent instead (placeholders such as
+ * `{{codigo}}` still filled in), and the record notes that it was edited.
+ */
+function EditableEmail({
+  initialSubject,
+  initialBody,
+  pending,
+  labels,
+  onSend,
+}: {
+  initialSubject: string;
+  initialBody: string;
+  pending: boolean;
+  labels: ApplicationCardLabels;
+  onSend: (edited: { subject: string; body: string } | undefined) => void;
+}) {
+  const [subject, setSubject] = useState(initialSubject);
+  const [body, setBody] = useState(initialBody);
+  const changed = subject !== initialSubject || body !== initialBody;
+  const empty = !subject.trim() || !body.trim();
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <label htmlFor="evaluation-subject" className="text-xs font-medium">
+          {labels.email.subjectLabel}
+        </label>
+        <Input
+          id="evaluation-subject"
+          value={subject}
+          maxLength={200}
+          onChange={(e) => setSubject(e.target.value.replace(/[\r\n]/g, " "))}
+          className="font-semibold"
+        />
+      </div>
+      <div className="space-y-1">
+        <label htmlFor="evaluation-body" className="text-xs font-medium">
+          {labels.email.bodyLabel}
+        </label>
+        <textarea
+          id="evaluation-body"
+          value={body}
+          maxLength={10000}
+          rows={12}
+          onChange={(e) => setBody(e.target.value)}
+          className="max-h-[45vh] w-full rounded-lg border border-input bg-card px-2.5 py-2 text-sm leading-relaxed outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        />
+      </div>
+      {changed ? (
+        <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span>{labels.email.editedNote}</span>
+          <button
+            type="button"
+            className="underline underline-offset-4 hover:text-foreground"
+            onClick={() => {
+              setSubject(initialSubject);
+              setBody(initialBody);
+            }}
+          >
+            {labels.email.reset}
+          </button>
+        </p>
+      ) : null}
+      <div className="flex justify-end">
+        <Button
+          size="sm"
+          className="gap-1.5"
+          disabled={pending || empty}
+          onClick={() => onSend(changed ? { subject, body } : undefined)}
+        >
+          <CheckCircle2 className="size-3.5" aria-hidden />
+          {pending ? labels.submitting : labels.email.send}
+        </Button>
+      </div>
+    </div>
   );
 }
 

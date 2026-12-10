@@ -37,6 +37,26 @@ export const EMAIL = {
 
 export const LOGO_CID = "clear-light-logo";
 
+/**
+ * The logo's orb drawn as a CSS radial gradient (D-164), stops sampled from
+ * public/brand/logo.png. Some phone mail apps run a dark-mode filter over
+ * images (lightness flipped, hue kept), which turned the black logo into a
+ * white square even though the email is already dark; backgrounds are left
+ * alone. Nothing is fetched, so D-119 still holds: no request reports an open.
+ */
+export const LOGO_ORB_GRADIENT =
+  "radial-gradient(circle closest-side at 50% 50%,#f4ebec 0%,#eadde2 8%,#d9c7d6 12%,#c3adc8 16%,#a58db9 20%,#8d74ae 25%,#725ba1 30%,#604a94 35%,#523d85 40%,#443377 45%,#3b2c6a 50%,#31235c 55%,#2c1f52 60%,#1c1437 70%,#120d23 80%,#0a0814 90%,#05040a 100%)";
+
+/**
+ * The 44px logo square. Everywhere but Outlook on Windows it is a cell with
+ * the gradient over black; Outlook cannot draw CSS gradients, so it gets the
+ * inline image instead, through its conditional comment. Elsewhere the same
+ * image is referenced but hidden, so it is not listed as an attachment.
+ */
+function logoMark(logoSrc: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td role="img" aria-label="Clear Light" width="44" height="44" style="width:44px;height:44px;font-size:0;line-height:0;background-color:#010101;background-image:${LOGO_ORB_GRADIENT};"><!--[if mso]><img src="${esc(logoSrc)}" width="44" height="44" alt="Clear Light" style="display:block;border:0;"><![endif]--><!--[if !mso]><!--><img src="${esc(logoSrc)}" width="1" height="1" alt="" style="display:none;width:0;height:0;max-height:0;overflow:hidden;border:0;"><!--<![endif]--></td></tr></table>`;
+}
+
 export function esc(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -126,7 +146,7 @@ export function layout(params: {
 <tr><td style="height:3px;line-height:3px;font-size:0;background-color:${EMAIL.accent};background-image:${EMAIL.gradient};border-radius:16px 16px 0 0;">&nbsp;</td></tr>
 <tr><td style="padding:28px 32px 8px;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-<td style="width:56px;vertical-align:middle;"><img src="${esc(logoSrc)}" width="44" height="44" alt="Clear Light" style="display:block;border:0;"></td>
+<td style="width:56px;vertical-align:middle;">${logoMark(logoSrc)}</td>
 <td style="vertical-align:middle;">
 <p style="margin:0;color:${EMAIL.ink};font-size:17px;line-height:22px;font-weight:600;letter-spacing:-0.01em;">Clear Light</p>
 <p style="margin:2px 0 0;color:${EMAIL.accentStrong};font-size:11px;line-height:14px;letter-spacing:0.12em;text-transform:uppercase;">${esc(params.eyebrow)}</p>

@@ -136,9 +136,12 @@ export async function listApplications(
     .innerJoin(participants, eq(participants.id, applications.participantId))
     .leftJoin(participantContacts, eq(participantContacts.participantId, participants.id))
     .where(
-      status
-        ? and(eq(applications.studyId, studyId), eq(applications.status, status))
-        : eq(applications.studyId, studyId),
+      and(
+        eq(applications.studyId, studyId),
+        status ? eq(applications.status, status) : undefined,
+        // An archived person's applications leave Solicitudes too (D-162).
+        isNull(participants.archivedAt),
+      ),
     )
     .orderBy(desc(applications.submittedAt))
     .limit(limit);
@@ -215,6 +218,7 @@ export async function listApplicationCards(
         eq(applications.studyId, studyId),
         status ? eq(applications.status, status) : undefined,
         residence && includeContact ? residenceCondition(residence) : undefined,
+        isNull(participants.archivedAt),
       ),
     )
     .orderBy(desc(applications.submittedAt))

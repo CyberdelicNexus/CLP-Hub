@@ -49,6 +49,13 @@ export const studyArms = pgTable(
      * arm's cohorts keep the code they have.
      */
     participantCodePrefix: text("participant_code_prefix"),
+    /**
+     * This arm's cohorts have no sessions of their own: they show the dated
+     * message plan (D-136) and expect no headsets, whether or not they are
+     * paired with another cohort yet (D-161). Configuration, set per arm;
+     * the code never knows which arm is "control" (rule 6).
+     */
+    messagePlan: boolean("message_plan").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

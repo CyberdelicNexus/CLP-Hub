@@ -12,6 +12,7 @@ import {
   participantContacts,
   participantResponsibilities,
   participants,
+  studyArms,
   users,
   type Device,
   type DeviceAssignment,
@@ -966,8 +967,9 @@ export interface AllocationRow {
  * Who has which headset (2026-10-28 request: "the allocation of headsets to
  * the participants ... and the cohort the participant is in"). One row per
  * current member of every live cohort that runs its own sessions — a cohort
- * that follows another (`paired_cohort_id`, the control group, D-116) gets no
- * headset and is left out. The planned delivery and pickup dates come from
+ * that follows another (`paired_cohort_id`, the control group, D-116), or
+ * whose arm is configured for the message plan (D-161), gets no headset and is
+ * left out. The planned delivery and pickup dates come from
  * the participants' individual visits (`listVisitsFor`), joined by the page.
  */
 export async function listAllocations(studyId: string): Promise<AllocationRow[]> {
@@ -996,12 +998,15 @@ export async function listAllocations(studyId: string): Promise<AllocationRow[]>
       and(eq(deviceAssignments.participantId, participants.id), isNull(deviceAssignments.closedAt)),
     )
     .leftJoin(devices, eq(devices.id, deviceAssignments.deviceId))
+    .leftJoin(studyArms, eq(studyArms.id, cohorts.armId))
     .where(
       and(
         eq(cohorts.studyId, studyId),
         isNull(participantCohortAssignments.removedAt),
         isNull(cohorts.archivedAt),
         isNull(cohorts.pairedCohortId),
+        // An arm configured for the message plan has no sessions, so no headsets (D-161).
+        sql`coalesce(${studyArms.messagePlan}, false) = false`,
       ),
     )
     .orderBy(asc(cohorts.code), asc(participants.code));

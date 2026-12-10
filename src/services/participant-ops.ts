@@ -1,7 +1,7 @@
 import "server-only";
 import { and, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { recordAuditEvent } from "@/audit/record";
-import { recordStudyEvent } from "./automation";
+import { cancelOpenActionsForParticipant, recordStudyEvent } from "./automation";
 import { getDb, type DbExecutor } from "@/db/client";
 import {
   cohorts,
@@ -138,6 +138,8 @@ export interface ParticipantFilters {
    * so callers pass it only when the viewer holds participants.contact.read.
    */
   residence?: ResidenceFilter;
+  /** Archived people only (D-162). By default they are left out. */
+  archived?: boolean;
 }
 
 /**
@@ -161,7 +163,11 @@ export async function listParticipants(
 ): Promise<ParticipantListRow[]> {
   const { includeContact, limit = 200 } = options;
 
-  const conditions = [eq(participants.studyId, studyId)];
+  const conditions = [
+    eq(participants.studyId, studyId),
+    // Archived people (D-162) appear only when asked for.
+    options.archived ? isNotNull(participants.archivedAt) : isNull(participants.archivedAt),
+  ];
   if (options.eligibility) {
     conditions.push(eq(participants.eligibilityStatus, options.eligibility));
   }
@@ -282,6 +288,8 @@ export interface ParticipantDetail {
     eligibilityStatus: EligibilityStatus;
     enrollmentStatus: EnrollmentStatus | null;
     createdAt: Date;
+    /** D-162: set when the person is archived. */
+    archivedAt: Date | null;
   };
   contact: {
     fullName: string | null;
@@ -309,6 +317,7 @@ export async function getParticipantDetail(
       eligibilityStatus: participants.eligibilityStatus,
       enrollmentStatus: participants.enrollmentStatus,
       createdAt: participants.createdAt,
+      archivedAt: participants.archivedAt,
     })
     .from(participants)
     .where(and(eq(participants.id, participantId), eq(participants.studyId, studyId)))
@@ -377,7 +386,7 @@ export async function listOpenScreenings(
     .from(screenings)
     .innerJoin(participants, eq(participants.id, screenings.participantId))
     .leftJoin(participantContacts, eq(participantContacts.participantId, participants.id))
-    .where(and(eq(screenings.studyId, studyId), eq(screenings.status, "SCHEDULED")))
+    .where(and(eq(screenings.studyId, studyId), eq(screenings.status, "SCHEDULED"), isNull(participants.archivedAt)))
     .orderBy(screenings.scheduledAt)
     .limit(options.limit ?? 100);
 
@@ -403,17 +412,23 @@ export async function countParticipantOps(studyId: string): Promise<ParticipantO
     db
       .select({ n: count() })
       .from(screenings)
-      .where(and(eq(screenings.studyId, studyId), eq(screenings.status, "SCHEDULED"))),
+      .where(
+        and(
+          eq(screenings.studyId, studyId),
+          eq(screenings.status, "SCHEDULED"),
+          sql`not exists (select 1 from participants p where p.id = ${screenings.participantId} and p.archived_at is not null)`,
+        ),
+      ),
     db
       .select({ n: count() })
       .from(participants)
-      .where(and(eq(participants.studyId, studyId), eq(participants.eligibilityStatus, "ELIGIBLE"))),
+      .where(and(eq(participants.studyId, studyId), isNull(participants.archivedAt), eq(participants.eligibilityStatus, "ELIGIBLE"))),
     db
       .select({ n: count() })
       .from(participants)
       .where(
         and(
-          eq(participants.studyId, studyId),
+          eq(participants.studyId, studyId), isNull(participants.archivedAt),
           isNotNull(participants.enrollmentStatus),
           inArray(participants.enrollmentStatus, ["ENROLLED", "RANDOMIZED", "COHORT_ASSIGNED"]),
         ),
@@ -423,7 +438,7 @@ export async function countParticipantOps(studyId: string): Promise<ParticipantO
       .from(participants)
       .where(
         and(
-          eq(participants.studyId, studyId),
+          eq(participants.studyId, studyId), isNull(participants.archivedAt),
           eq(participants.eligibilityStatus, "REVIEW_REQUIRED"),
         ),
       ),
@@ -432,7 +447,7 @@ export async function countParticipantOps(studyId: string): Promise<ParticipantO
       .from(participants)
       .where(
         and(
-          eq(participants.studyId, studyId),
+          eq(participants.studyId, studyId), isNull(participants.archivedAt),
           eq(participants.eligibilityStatus, "ELIGIBLE"),
           sql`not exists (
             select 1 from randomizations r where r.participant_id = ${participants.id}
@@ -442,7 +457,7 @@ export async function countParticipantOps(studyId: string): Promise<ParticipantO
     db
       .select({ n: count() })
       .from(participants)
-      .where(and(eq(participants.studyId, studyId), eq(participants.enrollmentStatus, "COMPLETED"))),
+      .where(and(eq(participants.studyId, studyId), isNull(participants.archivedAt), eq(participants.enrollmentStatus, "COMPLETED"))),
   ]);
 
   return {
@@ -1407,6 +1422,87 @@ export async function setEnrollmentStatus(params: {
       eventType: status === "WITHDRAWN" ? "PARTICIPANT_WITHDRAWN" : "PARTICIPANT_COMPLETED",
       subject: { kind: "PARTICIPANT", id: participantId },
       metadata: { participantCode: current.code },
+    });
+  });
+}
+
+/**
+ * Archive a participant, or bring them back (D-162) — for demo accounts, test
+ * entries and anyone else the team wants out of the way. One transaction:
+ *
+ * - Archiving takes them out of their current cohort (the same historical
+ *   `removedAt` as "Quitar de la cohorte", audited as such) and cancels every
+ *   action still planned for them, so nothing is sent about them afterwards.
+ * - It deletes nothing: their consents, screenings, allocation and audit trail
+ *   stay as they are, and every list simply leaves them out.
+ * - Unarchiving clears the flag only. They are not put back in a cohort and
+ *   cancelled actions stay cancelled; a person does that again if needed.
+ */
+export async function setParticipantArchived(params: {
+  studyId: string;
+  participantId: string;
+  actorId: string;
+  archived: boolean;
+}): Promise<void> {
+  const { studyId, participantId, actorId, archived } = params;
+
+  await getDb().transaction(async (tx) => {
+    const [current] = await tx
+      .select({ code: participants.code, archivedAt: participants.archivedAt })
+      .from(participants)
+      .where(and(eq(participants.id, participantId), eq(participants.studyId, studyId)))
+      .limit(1);
+    if (!current) throw new NotFoundError("participant", participantId);
+    if (Boolean(current.archivedAt) === archived) return;
+
+    const now = new Date();
+    let removedFromCohortId: string | null = null;
+    let cancelledActions = 0;
+
+    if (archived) {
+      const [assignment] = await tx
+        .select({ id: participantCohortAssignments.id, cohortId: participantCohortAssignments.cohortId })
+        .from(participantCohortAssignments)
+        .where(
+          and(
+            eq(participantCohortAssignments.participantId, participantId),
+            eq(participantCohortAssignments.studyId, studyId),
+            isNull(participantCohortAssignments.removedAt),
+          ),
+        )
+        .limit(1);
+      if (assignment) {
+        await tx
+          .update(participantCohortAssignments)
+          .set({ removedAt: now, removedBy: actorId })
+          .where(eq(participantCohortAssignments.id, assignment.id));
+        await recordAuditEvent(tx, {
+          studyId,
+          actor: { type: "STAFF", id: actorId },
+          action: "cohort_assignment.removed",
+          entityType: "participant_cohort_assignment",
+          entityId: assignment.id,
+          before: { cohortId: assignment.cohortId, active: true },
+          after: { active: false, reason: "participant_archived" },
+        });
+        removedFromCohortId = assignment.cohortId;
+      }
+      cancelledActions = await cancelOpenActionsForParticipant(tx, studyId, participantId);
+    }
+
+    await tx
+      .update(participants)
+      .set({ archivedAt: archived ? now : null, archivedBy: archived ? actorId : null, updatedAt: now })
+      .where(eq(participants.id, participantId));
+
+    await recordAuditEvent(tx, {
+      studyId,
+      actor: { type: "STAFF", id: actorId },
+      action: archived ? "participant.archived" : "participant.unarchived",
+      entityType: "participant",
+      entityId: participantId,
+      before: { archived: Boolean(current.archivedAt) },
+      after: { archived, participantCode: current.code, removedFromCohortId, cancelledActions },
     });
   });
 }

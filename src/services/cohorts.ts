@@ -1398,6 +1398,41 @@ export async function setArmCodePrefix(params: {
   });
 }
 
+/**
+ * Whether an arm's cohorts get the dated message plan instead of sessions
+ * (D-161). Configuration a researcher sets; audited.
+ */
+export async function setArmMessagePlan(params: {
+  studyId: string;
+  armId: string;
+  actorId: string;
+  enabled: boolean;
+}): Promise<void> {
+  await getDb().transaction(async (tx) => {
+    const [arm] = await tx
+      .select({ code: studyArms.code, messagePlan: studyArms.messagePlan })
+      .from(studyArms)
+      .where(and(eq(studyArms.id, params.armId), eq(studyArms.studyId, params.studyId)))
+      .limit(1);
+    if (!arm) throw new NotFoundError("study arm", params.armId);
+    if (arm.messagePlan === params.enabled) return;
+
+    await tx
+      .update(studyArms)
+      .set({ messagePlan: params.enabled, updatedAt: new Date() })
+      .where(eq(studyArms.id, params.armId));
+    await recordAuditEvent(tx, {
+      studyId: params.studyId,
+      actor: { type: "STAFF", id: params.actorId },
+      action: "study_arm.message_plan_changed",
+      entityType: "study_arm",
+      entityId: params.armId,
+      before: { messagePlan: arm.messagePlan },
+      after: { messagePlan: params.enabled, armCode: arm.code },
+    });
+  });
+}
+
 /** Remove a participant from their cohort. Historical: sets removedAt. */
 export async function removeFromCohort(params: {
   studyId: string;

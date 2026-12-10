@@ -22,8 +22,13 @@ import { deliverAutomaticEmail, type RecipientFailure } from "./email-delivery";
  * code (rule 6). A second press is refused once the first one went out.
  */
 
+/** D-163: limits on wording edited in the preview before sending. */
+export const EDITED_SUBJECT_MAX = 200;
+export const EDITED_BODY_MAX = 10_000;
+
 export type EvaluationEmailError =
   | "notDecided"
+  | "editInvalid"
   | "notConfigured"
   | "templateRefused"
   | "alreadySent"
@@ -70,8 +75,19 @@ export async function sendEvaluationEmail(params: {
   studyId: string;
   applicationId: string;
   actorId: string;
+  /** D-163: the wording as edited in the preview, when it was changed. */
+  edited?: { subject: string; body: string };
 }): Promise<void> {
   const { studyId, applicationId, actorId } = params;
+  let edited: { subject: string; body: string } | undefined;
+  if (params.edited) {
+    const subject = params.edited.subject.replace(/[\r\n]+/g, " ").trim();
+    const body = params.edited.body.replace(/\r\n/g, "\n").trim();
+    if (!subject || !body || subject.length > EDITED_SUBJECT_MAX || body.length > EDITED_BODY_MAX) {
+      throw new EvaluationEmailRefused("editInvalid");
+    }
+    edited = { subject, body };
+  }
   const db = getDb();
 
   const [app] = await db
@@ -123,6 +139,7 @@ export async function sendEvaluationEmail(params: {
     template,
     participantIds: [app.participantId],
     sentBy: actorId,
+    override: edited,
   });
 
   if (result.kind === "notConfigured") throw new EvaluationEmailRefused("mailNotConfigured");

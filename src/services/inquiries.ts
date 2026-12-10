@@ -282,7 +282,7 @@ export async function answerInquiry(params: {
     html: inquiryReply({ locale, reply, question: inquiry.message }),
     attachments: [logoAttachment()],
   });
-  if (!sent.ok) throw new InquiryMailError(sent.reason);
+  if (!sent.ok) throw new InquiryMailError(sent.reason === "not_allowed" ? "rejected" : sent.reason);
 
   await handle(studyId, inquiryId, actorId, "ANSWERED");
 }

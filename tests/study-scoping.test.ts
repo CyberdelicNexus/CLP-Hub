@@ -42,7 +42,7 @@ describe("navigation visibility", () => {
     // cohort workspace nav entry; content came back (2026-09-19, D-070) once
     // it grew a real editor, and calendar is new — net 13 -> 10 -> 12. The inquiry
     // inbox (D-088) makes 13.
-    expect(visible(["ADMIN"])).toHaveLength(13);
+    expect(visible(["ADMIN"])).toHaveLength(12);
   });
 
   it("hides settings and team from non-admins", () => {

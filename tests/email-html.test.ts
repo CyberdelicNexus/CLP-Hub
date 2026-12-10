@@ -74,3 +74,13 @@ describe("the Hub's branded emails (D-119)", () => {
     expect(source).not.toMatch(/from "(react|react-dom[^"]*|react-email)"/);
   });
 });
+
+describe("the logo survives phone dark-mode filters (D-164)", () => {
+  it("draws the orb as a CSS gradient, keeps the inline image for Outlook, fetches nothing", async () => {
+    const { participantMessageHtml, LOGO_ORB_GRADIENT } = await import("@/emails/html");
+    const html = participantMessageHtml({ subject: "Asunto", body: "Hola", siteUrl: null });
+    expect(html).toContain(`background-image:${LOGO_ORB_GRADIENT}`);
+    expect(html).toContain("<!--[if mso]><img");
+    expect(html).not.toMatch(/url\(/);
+  });
+});

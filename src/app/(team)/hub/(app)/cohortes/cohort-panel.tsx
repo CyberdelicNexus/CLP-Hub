@@ -578,14 +578,16 @@ export async function CohortPanel({ ctx, cohortId }: { ctx: StudyContext; cohort
         </details>
       </Card>
 
-      {/* A cohort that follows another (the control group, D-116) has no
-          sessions of its own: its template is a dated message plan instead
-          (2026-10-28, D-136). */}
-      {followsCohort ? (
+      {/* A cohort with no sessions of its own gets a dated message plan
+          instead (2026-10-28, D-136): one that follows another (the control
+          group, D-116), or one whose arm is configured for the plan (D-161). */}
+      {followsCohort || arm?.messagePlan ? (
         <ControlPlan
           ctx={ctx}
           cohortId={cohort.id}
-          followsCohort={{ id: followsCohort.id, code: followsCohort.code, name: followsCohort.name }}
+          followsCohort={
+            followsCohort ? { id: followsCohort.id, code: followsCohort.code, name: followsCohort.name } : null
+          }
         />
       ) : (
       <>

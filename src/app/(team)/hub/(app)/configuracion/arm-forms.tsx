@@ -4,7 +4,13 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createArmAction, setArmCodePrefixAction, setEvaluationTemplatesAction, type SettingsState } from "./actions";
+import {
+  createArmAction,
+  setArmCodePrefixAction,
+  setArmMessagePlanAction,
+  setEvaluationTemplatesAction,
+  type SettingsState,
+} from "./actions";
 import type { SettingsLabels } from "./settings-forms";
 
 /** A "use server" module may only export functions, so initial state lives here. */
@@ -77,6 +83,9 @@ export function ArmCodePrefixForm({
         {labels.prefix}
       </Label>
       <Input
+        // Remounts when the saved letter changes: Base UI warns if an
+        // uncontrolled field's default changes under it.
+        key={prefix ?? ""}
         id={`prefix-${armId}`}
         name="prefix"
         defaultValue={prefix ?? ""}
@@ -87,6 +96,39 @@ export function ArmCodePrefixForm({
         {labels.submit}
       </Button>
       {state.ok ? <span className="text-xs text-muted-foreground">{labels.saved}</span> : null}
+      <ErrorLine state={state} errors={labels.errors} />
+    </form>
+  );
+}
+
+/**
+ * "Plan de mensajes" (D-161): this arm's cohorts have no sessions of their
+ * own and show the dated message plan. Saves as soon as it is ticked.
+ */
+export function ArmMessagePlanForm({
+  armId,
+  enabled,
+  labels,
+}: {
+  armId: string;
+  enabled: boolean;
+  labels: SettingsLabels & { messagePlan: string };
+}) {
+  const [state, action, pending] = useActionState(setArmMessagePlanAction, initial);
+  return (
+    <form action={action} className="flex items-center gap-1.5">
+      <input type="hidden" name="armId" value={armId} />
+      <input type="hidden" name="enabled" value={enabled ? "off" : "on"} />
+      <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <input
+          type="checkbox"
+          checked={enabled}
+          disabled={pending}
+          onChange={(e) => e.currentTarget.form?.requestSubmit()}
+          className="size-4 rounded border-input"
+        />
+        {labels.messagePlan}
+      </label>
       <ErrorLine state={state} errors={labels.errors} />
     </form>
   );

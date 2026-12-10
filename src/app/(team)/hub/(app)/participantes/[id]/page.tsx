@@ -59,6 +59,7 @@ import {
   EnrollmentForm,
   ScheduleScreeningForm,
 } from "../participant-forms";
+import { ArchiveParticipantForm } from "./archive-form";
 import { ParticipantCodeEditor } from "./code-form";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -269,8 +270,38 @@ export default async function ParticipantDetailPage({
             />
           ) : null}
           {step ? <NextStepBadge step={step} label={t(`nextStep.${step}`)} /> : null}
+          {canManageParticipant ? (
+            <ArchiveParticipantForm
+              participantId={participant.id}
+              archived={Boolean(participant.archivedAt)}
+              labels={{
+                archive: t("participants.archive.archive"),
+                unarchive: t("participants.archive.unarchive"),
+                confirmBody: t("participants.archive.confirmBody"),
+                confirm: t("participants.archive.confirm"),
+                cancel: t("common.cancel"),
+                errors: {
+                  forbidden: t("common.noAccess"),
+                  notFound: t("participants.error.notFound"),
+                  invalid: t("participants.error.failed"),
+                  failed: t("participants.error.failed"),
+                },
+              }}
+            />
+          ) : null}
         </div>
       </header>
+
+      {participant.archivedAt ? (
+        <p role="status" className="rounded-xl bg-muted/70 px-4 py-3 text-sm text-muted-foreground">
+          {t("participants.archive.banner", {
+            date: new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "es-ES", {
+              dateStyle: "medium",
+              timeZone: ctx.study.timezone,
+            }).format(participant.archivedAt),
+          })}
+        </p>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">

@@ -185,6 +185,8 @@ export function VisitNotesForm({
       <div className="space-y-1.5">
         <Label htmlFor={`loc-${visitId}`}>{labels.location}</Label>
         <Input
+          // Remounts when the saved location changes (Base UI warns otherwise).
+          key={currentLocation ?? ""}
           id={`loc-${visitId}`}
           name="location"
           maxLength={VISIT_LOCATION_MAX_LENGTH}

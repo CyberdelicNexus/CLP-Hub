@@ -7,7 +7,12 @@ import { getStudyContext } from "@/auth/study-context";
 import { TEAM_BASE_PATH } from "@/domain/navigation";
 import { APPLICATION_STATUSES, EVALUATION_DECISION_STATUSES, isEvaluationDecisionStatus } from "@/domain/recruitment";
 import { logger } from "@/lib/logger";
-import { EvaluationEmailRefused, sendEvaluationEmail } from "@/services/evaluation-email";
+import {
+  EDITED_BODY_MAX,
+  EDITED_SUBJECT_MAX,
+  EvaluationEmailRefused,
+  sendEvaluationEmail,
+} from "@/services/evaluation-email";
 import {
   InvalidTransitionError as EligibilityTransitionError,
   NotFoundError as ParticipantNotFoundError,
@@ -328,20 +333,31 @@ export async function recordEvaluationAction(input: {
   return { ok: true };
 }
 
+const editedSchema = z.object({
+  subject: z.string().max(EDITED_SUBJECT_MAX * 2),
+  body: z.string().max(EDITED_BODY_MAX * 2),
+});
+
 /**
  * Send the evaluation email for the card's outcome, because a person pressed
  * the button (D-156). One email, to that applicant, refused if already sent.
  */
-export async function sendEvaluationEmailAction(applicationId: string): Promise<{ ok: boolean; error?: string }> {
+export async function sendEvaluationEmailAction(
+  applicationId: string,
+  edited?: { subject: string; body: string },
+): Promise<{ ok: boolean; error?: string }> {
   const ctx = await getStudyContext();
   if (!ctx) return { ok: false, error: "forbidden" };
   if (!z.string().uuid().safeParse(applicationId).success) return { ok: false, error: "invalid" };
+  // D-163: wording changed in the preview. Shape only here; the service trims,
+  // caps and checks the placeholders like any template.
+  if (edited !== undefined && !editedSchema.safeParse(edited).success) return { ok: false, error: "editInvalid" };
 
   try {
     assertPermission(ctx, "applications.manage");
     // The email goes to the person's address, which is contact data.
     assertPermission(ctx, "participants.contact.read");
-    await sendEvaluationEmail({ studyId: ctx.study.id, applicationId, actorId: ctx.session.userId });
+    await sendEvaluationEmail({ studyId: ctx.study.id, applicationId, actorId: ctx.session.userId, edited });
   } catch (err) {
     if (err instanceof AuthorizationError) return { ok: false, error: "forbidden" };
     if (err instanceof EvaluationEmailRefused) return { ok: false, error: err.reason };

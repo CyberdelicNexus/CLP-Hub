@@ -37,6 +37,7 @@ import {
   ConflictError as CohortConflictError,
   createStudyArm,
   setArmCodePrefix,
+  setArmMessagePlan,
 } from "@/services/cohorts";
 import { EvaluationEmailRefused, setEvaluationTemplates } from "@/services/evaluation-email";
 import {
@@ -723,6 +724,40 @@ export async function setArmCodePrefixAction(
 
   revalidate();
   revalidatePath(`${TEAM_BASE_PATH}/cohortes`);
+  return { error: null, ok: true };
+}
+
+const messagePlanSchema = z.object({
+  armId: z.string().uuid(),
+  enabled: z.enum(["on", "off"]),
+});
+
+/** Whether an arm's cohorts get the dated message plan instead of sessions (D-161). */
+export async function setArmMessagePlanAction(
+  _prev: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const ctx = await getStudyContext();
+  if (!ctx) return { error: "forbidden" };
+
+  const parsed = messagePlanSchema.safeParse({ armId: formData.get("armId"), enabled: formData.get("enabled") });
+  if (!parsed.success) return { error: "invalid" };
+
+  try {
+    assertPermission(ctx, "study.settings.manage");
+    await setArmMessagePlan({
+      studyId: ctx.study.id,
+      armId: parsed.data.armId,
+      actorId: ctx.session.userId,
+      enabled: parsed.data.enabled === "on",
+    });
+  } catch (err) {
+    return fail(err, "study_arm.message_plan");
+  }
+
+  revalidate();
+  revalidatePath(`${TEAM_BASE_PATH}/cohortes`);
+  revalidatePath(`${TEAM_BASE_PATH}/logistica-vr`);
   return { error: null, ok: true };
 }
 
