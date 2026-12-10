@@ -61,6 +61,11 @@ export type CohortState = {
     | "sizeOver"
     | "deleteReasonRequired"
     | "pairUnavailable"
+    | "duplicateNumber"
+    | "invalidCode"
+    | "codeTaken"
+    | "invalidPrefix"
+    | "cohortCodesExhausted"
     | "failed"
     | null;
   ok?: boolean;
@@ -197,6 +202,9 @@ const updateSchema = z.object({
   minSize: positiveIntOrNull,
   maxSize: positiveIntOrNull,
   pairedCohortId: z.union([uuid, z.literal("")]).optional(),
+  number: z
+    .union([z.literal(""), z.coerce.number().int().min(1).max(999)])
+    .optional(),
 });
 
 export async function updateCohortAction(
@@ -216,6 +224,7 @@ export async function updateCohortAction(
     minSize: formData.get("minSize") ?? undefined,
     maxSize: formData.get("maxSize") ?? undefined,
     pairedCohortId: formData.get("pairedCohortId") ?? undefined,
+    number: formData.get("number") ?? undefined,
   });
   if (!parsed.success) return { error: "invalid" };
 
@@ -235,6 +244,7 @@ export async function updateCohortAction(
       // Only a form that offers the field can unpair: absent means "leave it".
       pairedCohortId:
         parsed.data.pairedCohortId === undefined ? undefined : parsed.data.pairedCohortId || null,
+      number: parsed.data.number === undefined ? undefined : parsed.data.number === "" ? null : parsed.data.number,
     });
   } catch (err) {
     return fail(err, "cohort.update");

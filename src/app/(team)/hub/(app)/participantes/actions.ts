@@ -12,6 +12,11 @@ import { EXTERNAL_RECORD_ID_MAX_LENGTH } from "@/domain/screening";
 import { logger } from "@/lib/logger";
 import { parseStudyLocal } from "@/lib/study-time";
 import {
+  ConflictError as CohortConflictError,
+  NotFoundError as CohortNotFoundError,
+  setParticipantCode,
+} from "@/services/cohorts";
+import {
   closeScreening,
   completeExclusionReason,
   completeScreening,
@@ -55,6 +60,7 @@ export type OpState = {
     | "reasonNotAllowed"
     | "reasonNotApplicable"
     | "noteTooLong"
+    | "noteRequired"
     | "scopesNotAllowed"
     | "unknownScope"
     | "duplicateEmail"
@@ -597,4 +603,37 @@ export async function setEnrollmentAction(_prev: OpState, formData: FormData): P
 
   revalidate(parsed.data.participantId);
   return { error: null, ok: true };
+}
+
+/**
+ * Type a participant's code by hand (D-157): the cohort code the team uses
+ * ("P011", "C021"), or any accepted shape. Unique in the study, audited.
+ */
+export async function setParticipantCodeAction(
+  participantId: string,
+  code: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await getStudyContext();
+  if (!ctx) return { ok: false, error: "forbidden" };
+  if (!z.string().uuid().safeParse(participantId).success) return { ok: false, error: "invalid" };
+
+  try {
+    assertPermission(ctx, "participants.manage");
+    await setParticipantCode({ studyId: ctx.study.id, participantId, actorId: ctx.session.userId, code });
+  } catch (err) {
+    if (err instanceof AuthorizationError) return { ok: false, error: "forbidden" };
+    if (err instanceof CohortConflictError) return { ok: false, error: err.reason };
+    if (err instanceof CohortNotFoundError) return { ok: false, error: "notFound" };
+    logger.error(
+      { event: "participant.code_failed", err: err instanceof Error ? err.message : String(err) },
+      "code change failed",
+    );
+    return { ok: false, error: "failed" };
+  }
+
+  revalidatePath(`${TEAM_BASE_PATH}/participantes/${participantId}`);
+  revalidatePath(`${TEAM_BASE_PATH}/participantes`);
+  revalidatePath(`${TEAM_BASE_PATH}/solicitudes`);
+  revalidatePath(`${TEAM_BASE_PATH}/cohortes`);
+  return { ok: true };
 }

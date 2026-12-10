@@ -1,13 +1,23 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { assertPermission, AuthorizationError } from "@/auth/authorize";
 import { getStudyContext } from "@/auth/study-context";
 import { TEAM_BASE_PATH } from "@/domain/navigation";
 import { logger } from "@/lib/logger";
 import { parseStudyLocal } from "@/lib/study-time";
-import { PlanLockedError, setPlannedMessage } from "@/services/cohort-plan";
+import { PLAN_RESPONSE_STATUSES } from "@/domain/control-followup";
+import {
+  PlanLockedError,
+  processDuePlannedMessages,
+  recordPlanReminder,
+  setCohortPlanActive,
+  setPlanFollowUp,
+  setPlannedMessage,
+  setPlanResponse,
+} from "@/services/cohort-plan";
 import { NotFoundError } from "@/services/sessions";
 import { setParticipantVisit, setVisitQuestionnaire, VisitNotAllowedError } from "@/services/visits";
 
@@ -150,4 +160,115 @@ export async function setPlannedMessageAction(_prev: PlanState, formData: FormDa
 
   revalidatePath(`${TEAM_BASE_PATH}/cohortes`);
   return { error: null, ok: true };
+}
+
+// --- D-158: the control group's activation, follow-up and reminders ---------
+
+/**
+ * "Activar correos automáticos" / "Desactivar". Activating also sends, right
+ * away, any planned email of this cohort whose date has already passed (the
+ * same processor path the daily run uses), so the button does what it says.
+ */
+export async function setCohortPlanActiveAction(
+  cohortId: string,
+  active: boolean,
+): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await getStudyContext();
+  if (!ctx) return { ok: false, error: "forbidden" };
+  if (!uuid.safeParse(cohortId).success) return { ok: false, error: "invalid" };
+
+  try {
+    assertPermission(ctx, "communications.manage");
+    await setCohortPlanActive({ studyId: ctx.study.id, cohortId, actorId: ctx.session.userId, active });
+  } catch (err) {
+    return { ok: false, error: fail(err, "cohort_plan.activate").error ?? "failed" };
+  }
+
+  if (active) {
+    const studyId = ctx.study.id;
+    after(async () => {
+      try {
+        await processDuePlannedMessages({ studyId, now: new Date(), limit: 50 });
+      } catch (err) {
+        logger.error(
+          { event: "cohort_plan.activate_send_failed", err: err instanceof Error ? err.message : String(err) },
+          "sending due planned messages after activation failed",
+        );
+      }
+    });
+  }
+
+  revalidatePath(`${TEAM_BASE_PATH}/cohortes`);
+  return { ok: true };
+}
+
+const followUpSchema = z.object({
+  planId: uuid,
+  expectsResponse: z.boolean(),
+  reminderTemplateId: uuid.nullable(),
+});
+
+export async function setPlanFollowUpAction(input: {
+  planId: string;
+  expectsResponse: boolean;
+  reminderTemplateId: string | null;
+}): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await getStudyContext();
+  if (!ctx) return { ok: false, error: "forbidden" };
+  const parsed = followUpSchema.safeParse({ ...input, reminderTemplateId: input.reminderTemplateId || null });
+  if (!parsed.success) return { ok: false, error: "invalid" };
+
+  try {
+    assertPermission(ctx, "communications.manage");
+    await setPlanFollowUp({ studyId: ctx.study.id, actorId: ctx.session.userId, ...parsed.data });
+  } catch (err) {
+    return { ok: false, error: fail(err, "cohort_plan.follow_up").error ?? "failed" };
+  }
+  revalidatePath(`${TEAM_BASE_PATH}/cohortes`);
+  return { ok: true };
+}
+
+const responseSchema = z.object({
+  planId: uuid,
+  participantId: uuid,
+  status: z.enum(PLAN_RESPONSE_STATUSES),
+});
+
+export async function setPlanResponseAction(input: {
+  planId: string;
+  participantId: string;
+  status: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await getStudyContext();
+  if (!ctx) return { ok: false, error: "forbidden" };
+  const parsed = responseSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+
+  try {
+    assertPermission(ctx, "communications.manage");
+    await setPlanResponse({ studyId: ctx.study.id, actorId: ctx.session.userId, ...parsed.data });
+  } catch (err) {
+    return { ok: false, error: fail(err, "cohort_plan.response").error ?? "failed" };
+  }
+  revalidatePath(`${TEAM_BASE_PATH}/cohortes`);
+  return { ok: true };
+}
+
+export async function recordPlanReminderAction(input: {
+  planId: string;
+  participantId: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await getStudyContext();
+  if (!ctx) return { ok: false, error: "forbidden" };
+  const parsed = z.object({ planId: uuid, participantId: uuid }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+
+  try {
+    assertPermission(ctx, "communications.manage");
+    await recordPlanReminder({ studyId: ctx.study.id, actorId: ctx.session.userId, ...parsed.data });
+  } catch (err) {
+    return { ok: false, error: fail(err, "cohort_plan.reminder").error ?? "failed" };
+  }
+  revalidatePath(`${TEAM_BASE_PATH}/cohortes`);
+  return { ok: true };
 }

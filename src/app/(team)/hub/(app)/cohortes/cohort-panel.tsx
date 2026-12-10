@@ -247,6 +247,11 @@ export async function CohortPanel({ ctx, cohortId }: { ctx: StudyContext; cohort
     badReference: t("participants.error.badReference"),
     deleteReasonRequired: t("cohorts.error.deleteReasonRequired"),
     pairUnavailable: t("cohorts.error.pairUnavailable"),
+    duplicateNumber: t("cohorts.error.duplicateNumber"),
+    invalidCode: t("cohorts.error.invalidCode"),
+    codeTaken: t("cohorts.error.codeTaken"),
+    invalidPrefix: t("cohorts.error.invalidPrefix"),
+    cohortCodesExhausted: t("cohorts.error.cohortCodesExhausted"),
     failed: t("cohorts.error.failed"),
   };
   const base = { submit: t("common.save"), submitting: t("common.loading"), errors };
@@ -352,6 +357,7 @@ export async function CohortPanel({ ctx, cohortId }: { ctx: StudyContext; cohort
                     minSize: cohort.minSize,
                     maxSize: cohort.maxSize,
                     pairedCohortId: cohort.pairedCohortId,
+                    number: cohort.number,
                   }}
                   arms={arms.map((a) => ({ id: a.id, label: `${a.code} · ${a.nameEs}` }))}
                   pairOptions={pairOptions}
@@ -370,6 +376,8 @@ export async function CohortPanel({ ctx, cohortId }: { ctx: StudyContext; cohort
                     pair: t("cohorts.field.pair"),
                     pairHelp: t("cohorts.field.pairHelp"),
                     pairNone: t("cohorts.field.pairNone"),
+                    number: t("cohorts.field.number"),
+                    numberHelp: t("cohorts.field.numberHelp"),
                     saved: t("settings.saved"),
                     errors,
                   }}

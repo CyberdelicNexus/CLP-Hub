@@ -189,6 +189,7 @@ export function EditCohortForm({
     minSize: number | null;
     maxSize: number | null;
     pairedCohortId: string | null;
+    number: number | null;
   };
   arms: { id: string; label: string }[];
   /** Cohorts this one could follow (D-116), excluding itself. */
@@ -208,6 +209,8 @@ export function EditCohortForm({
     pairHelp: string;
     pairNone: string;
     saved: string;
+    number: string;
+    numberHelp: string;
   };
 }) {
   const [state, action, pending] = useActionState(updateCohortAction, initial);
@@ -270,6 +273,21 @@ export function EditCohortForm({
         defaultValue={cohort.pairedCohortId ?? ""}
         labels={labels}
       />
+
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label htmlFor="edit-number">{labels.number}</Label>
+        <Input
+          id="edit-number"
+          name="number"
+          type="number"
+          min={1}
+          max={999}
+          inputMode="numeric"
+          className="max-w-32"
+          defaultValue={cohort.number ?? ""}
+        />
+        <p className="text-xs text-muted-foreground">{labels.numberHelp}</p>
+      </div>
 
       <div className="space-y-1.5">
         <Label htmlFor="edit-minSize">{labels.minSize}</Label>

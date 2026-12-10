@@ -18,6 +18,7 @@ import {
 import { LOCALES } from "@/domain/locale";
 import { SESSION_MODALITIES, VISIT_CHECKS } from "@/domain/session";
 import { STUDY_STATUSES } from "@/domain/study";
+import { automaticTemplateProblem } from "@/domain/automation";
 import { listRules } from "@/services/automation";
 import { listStudyArms } from "@/services/cohorts";
 import { listTemplates } from "@/services/communications";
@@ -33,7 +34,7 @@ import {
   ToggleProgramStageForm,
   ToggleSessionTemplateForm,
 } from "./program-forms";
-import { CreateArmForm } from "./arm-forms";
+import { ArmCodePrefixForm, CreateArmForm, EvaluationTemplatesForm } from "./arm-forms";
 import { CreateRuleForm, StudySettingsForm, ToggleRuleForm } from "./settings-forms";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -383,10 +384,18 @@ export default async function SettingsPage() {
                   {a.requiresPhysicalConsent ? (
                     <StatusBadge tone="neutral">{t("arms.physicalConsent")}</StatusBadge>
                   ) : null}
+                  <span className="ml-auto">
+                    <ArmCodePrefixForm
+                      armId={a.id}
+                      prefix={a.participantCodePrefix}
+                      labels={{ ...labels, prefix: t("arms.codePrefix"), saved: t("settings.saved") }}
+                    />
+                  </span>
                 </li>
               ))}
             </ul>
           )}
+          <p className="text-xs text-muted-foreground">{t("arms.codePrefixHelp")}</p>
           <div className="border-t border-border pt-4">
             <h3 className="mb-3 text-sm font-medium">{t("arms.create")}</h3>
             <CreateArmForm
@@ -400,6 +409,30 @@ export default async function SettingsPage() {
               }}
             />
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Evaluation emails (D-156) ------------------------------------------- */}
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("settings.evaluationEmails.title")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <EvaluationTemplatesForm
+            continueTemplateId={study.evaluationContinueTemplateId}
+            declineTemplateId={study.evaluationDeclineTemplateId}
+            options={templates
+              .filter((tpl) => !automaticTemplateProblem(tpl))
+              .map((tpl) => ({ id: tpl.id, label: tpl.nameEs }))}
+            labels={{
+              ...labels,
+              continueLabel: t("settings.evaluationEmails.continue"),
+              declineLabel: t("settings.evaluationEmails.decline"),
+              none: t("settings.evaluationEmails.none"),
+              help: t("settings.evaluationEmails.help"),
+              saved: t("settings.saved"),
+            }}
+          />
         </CardContent>
       </Card>
 

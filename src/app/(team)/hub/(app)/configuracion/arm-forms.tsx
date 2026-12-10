@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createArmAction, type SettingsState } from "./actions";
+import { createArmAction, setArmCodePrefixAction, setEvaluationTemplatesAction, type SettingsState } from "./actions";
 import type { SettingsLabels } from "./settings-forms";
 
 /** A "use server" module may only export functions, so initial state lives here. */
@@ -55,6 +55,89 @@ export function CreateArmForm({
           {pending ? labels.submitting : labels.submit}
         </Button>
       </div>
+    </form>
+  );
+}
+
+/** The letter this arm's cohort codes start with (D-157): P011, C011. */
+export function ArmCodePrefixForm({
+  armId,
+  prefix,
+  labels,
+}: {
+  armId: string;
+  prefix: string | null;
+  labels: SettingsLabels & { prefix: string; saved: string };
+}) {
+  const [state, action, pending] = useActionState(setArmCodePrefixAction, initial);
+  return (
+    <form action={action} className="flex items-center gap-1.5">
+      <input type="hidden" name="armId" value={armId} />
+      <Label htmlFor={`prefix-${armId}`} className="text-xs text-muted-foreground">
+        {labels.prefix}
+      </Label>
+      <Input
+        id={`prefix-${armId}`}
+        name="prefix"
+        defaultValue={prefix ?? ""}
+        maxLength={1}
+        className="h-7 w-12 text-center font-mono text-xs uppercase"
+      />
+      <Button type="submit" size="xs" variant="outline" disabled={pending}>
+        {labels.submit}
+      </Button>
+      {state.ok ? <span className="text-xs text-muted-foreground">{labels.saved}</span> : null}
+      <ErrorLine state={state} errors={labels.errors} />
+    </form>
+  );
+}
+
+/** Which email each evaluation outcome sends, when someone presses the button (D-156). */
+export function EvaluationTemplatesForm({
+  continueTemplateId,
+  declineTemplateId,
+  options,
+  labels,
+}: {
+  continueTemplateId: string | null;
+  declineTemplateId: string | null;
+  options: { id: string; label: string }[];
+  labels: SettingsLabels & { continueLabel: string; declineLabel: string; none: string; help: string; saved: string };
+}) {
+  const [state, action, pending] = useActionState(setEvaluationTemplatesAction, initial);
+  const select = "h-9 w-full rounded-lg border border-input bg-card px-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+  return (
+    <form action={action} className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-1.5">
+        <Label htmlFor="continueTemplateId">{labels.continueLabel}</Label>
+        <select id="continueTemplateId" name="continueTemplateId" defaultValue={continueTemplateId ?? ""} className={select}>
+          <option value="">{labels.none}</option>
+          {options.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="declineTemplateId">{labels.declineLabel}</Label>
+        <select id="declineTemplateId" name="declineTemplateId" defaultValue={declineTemplateId ?? ""} className={select}>
+          <option value="">{labels.none}</option>
+          {options.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p className="text-xs text-muted-foreground sm:col-span-2">{labels.help}</p>
+      <div className="flex items-center gap-2 sm:col-span-2">
+        <Button type="submit" size="sm" className="rounded-lg" disabled={pending}>
+          {pending ? labels.submitting : labels.submit}
+        </Button>
+        {state.ok ? <span className="text-sm text-muted-foreground">{labels.saved}</span> : null}
+      </div>
+      <ErrorLine state={state} errors={labels.errors} />
     </form>
   );
 }

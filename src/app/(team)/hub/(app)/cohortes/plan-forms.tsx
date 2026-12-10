@@ -152,10 +152,13 @@ export function PlanEntryRow({
   entry,
   canManage,
   labels,
+  children,
 }: {
   cohortId: string;
   entry: PlanEntryView;
   canManage: boolean;
+  /** Extra controls under the row, e.g. the follow-up settings (D-158). */
+  children?: React.ReactNode;
   labels: {
     automatic: string;
     manual: string;
@@ -255,6 +258,7 @@ export function PlanEntryRow({
           {entry.body}
         </p>
       </details>
+      {children}
     </li>
   );
 }

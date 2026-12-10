@@ -37,7 +37,11 @@ describe("2026-11-03 session page revision (D-136)", () => {
   });
 
   it("messages.ts carries every template swap (D-138)", () => {
+    // D-156 replaced m01's whole body with Joana's wording, which carries the
+    // phone number in its own sentence; the D-138 swap no longer applies.
+    const superseded = new Set(["m01-evaluacion-positiva"]);
     for (const [key, pairs] of Object.entries(TEMPLATE_PAIRS)) {
+      if (superseded.has(key)) continue;
       const t = MESSAGE_TEMPLATES.find((m) => m.key === key);
       expect(t, key).toBeDefined();
       for (const [before, after] of pairs) {

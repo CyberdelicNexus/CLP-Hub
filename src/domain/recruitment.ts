@@ -31,6 +31,8 @@ export type RecruitmentStatus = (typeof RECRUITMENT_STATUSES)[number];
 export const APPLICATION_STATUSES = [
   "SUBMITTED",
   "IN_REVIEW",
+  "INCOMPLETE",
+  "TEST",
   "ACCEPTED_FOR_SCREENING",
   "NOT_PURSUED",
   "WITHDRAWN",
@@ -127,12 +129,38 @@ export function isQuestionType(value: unknown): value is QuestionType {
  * loudly, not quietly rewritten.
  */
 export const APPLICATION_STATUS_TRANSITIONS: Record<ApplicationStatus, readonly ApplicationStatus[]> = {
-  SUBMITTED: ["IN_REVIEW", "ACCEPTED_FOR_SCREENING", "NOT_PURSUED", "WITHDRAWN"],
-  IN_REVIEW: ["ACCEPTED_FOR_SCREENING", "NOT_PURSUED", "WITHDRAWN"],
+  SUBMITTED: ["IN_REVIEW", "INCOMPLETE", "TEST", "ACCEPTED_FOR_SCREENING", "NOT_PURSUED", "WITHDRAWN"],
+  IN_REVIEW: ["INCOMPLETE", "TEST", "ACCEPTED_FOR_SCREENING", "NOT_PURSUED", "WITHDRAWN"],
+  // D-155: an incomplete application can be completed later, and a test entry
+  // can turn out to be a real one, so neither is terminal.
+  INCOMPLETE: ["IN_REVIEW", "TEST", "ACCEPTED_FOR_SCREENING", "NOT_PURSUED", "WITHDRAWN"],
+  TEST: ["IN_REVIEW", "INCOMPLETE", "ACCEPTED_FOR_SCREENING", "NOT_PURSUED", "WITHDRAWN"],
   ACCEPTED_FOR_SCREENING: ["WITHDRAWN"],
   NOT_PURSUED: [],
   WITHDRAWN: [],
 };
+
+/**
+ * The team's evaluation (D-155, Joana 2026-12): the evaluation itself happens
+ * in Qualtrics, and the card records its outcome. These four are the options
+ * the card offers, in the team's order. ACCEPTED_FOR_SCREENING is "Continúa"
+ * and NOT_PURSUED is "No continúa"; those two also record the eligibility
+ * result the team typed (`recordEvaluationDecision`), never one worked out here.
+ */
+export const CARD_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
+  "INCOMPLETE",
+  "TEST",
+  "ACCEPTED_FOR_SCREENING",
+  "NOT_PURSUED",
+];
+
+/** Statuses that are an evaluation outcome and go through the decision write. */
+export const EVALUATION_DECISION_STATUSES = ["ACCEPTED_FOR_SCREENING", "NOT_PURSUED"] as const;
+export type EvaluationDecisionStatus = (typeof EVALUATION_DECISION_STATUSES)[number];
+
+export function isEvaluationDecisionStatus(s: unknown): s is EvaluationDecisionStatus {
+  return typeof s === "string" && (EVALUATION_DECISION_STATUSES as readonly string[]).includes(s);
+}
 
 export function canTransitionApplication(from: ApplicationStatus, to: ApplicationStatus): boolean {
   return APPLICATION_STATUS_TRANSITIONS[from].includes(to);
@@ -215,4 +243,35 @@ export function withCollisionSuffix(baseCode: string, attempt: number): string {
 }
 
 /** Every code shape the database accepts; mirrored by `participants_code_format`. */
-export const PARTICIPANT_CODE_PATTERN = /^P-([0-9]{6,}|[A-Z]{2}[0-9]{4}(-[0-9]+)?)$/;
+export const PARTICIPANT_CODE_PATTERN = /^(P-([0-9]{6,}|[A-Z]{2}[0-9]{4}(-[0-9]+)?)|[A-Z][0-9]{3,8})$/;
+
+/**
+ * The cohort code (D-157, team decision 2026-12): the arm's letter, the
+ * participant's number in the cohort (two digits), then the cohort's number.
+ * Cohort 1, programme: P011, P021, P031. Cohort 1, control: C011, C021.
+ * Cohort 10: P0110. Typed by hand, or filled in when someone joins a cohort.
+ */
+export const COHORT_CODE_MEMBER_DIGITS = 2;
+export const COHORT_CODE_MAX_MEMBER = 99;
+
+export function formatCohortParticipantCode(prefix: string, memberNumber: number, cohortNumber: number): string {
+  return `${prefix}${String(memberNumber).padStart(COHORT_CODE_MEMBER_DIGITS, "0")}${cohortNumber}`;
+}
+
+/** The member number of a code in this arm and cohort, or null if it is not one. */
+export function cohortMemberNumber(code: string, prefix: string, cohortNumber: number): number | null {
+  const m = code.match(/^([A-Z])([0-9]{2})([0-9]+)$/);
+  if (!m || m[1] !== prefix || Number(m[3]) !== cohortNumber || m[3].startsWith("0")) return null;
+  return Number(m[2]);
+}
+
+/** The next free member number, given the codes already used in the study. */
+export function nextCohortMemberNumber(codes: readonly string[], prefix: string, cohortNumber: number): number | null {
+  const used = new Set(codes.map((c) => cohortMemberNumber(c, prefix, cohortNumber)).filter((n): n is number => n !== null));
+  for (let n = 1; n <= COHORT_CODE_MAX_MEMBER; n++) if (!used.has(n)) return n;
+  return null;
+}
+
+export function isValidParticipantCode(code: string): boolean {
+  return PARTICIPANT_CODE_PATTERN.test(code);
+}

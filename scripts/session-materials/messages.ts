@@ -26,7 +26,6 @@ import type {
   CommunicationChannel,
   CommunicationStage,
 } from "@/domain/communication";
-import { STUDY_EMAIL, STUDY_WHATSAPP } from "./pages";
 
 const PAGES = "https://numadelic.org/clearlight/estudio/sesiones";
 const page = (session: string, part: "preparacion" | "integracion") => `${PAGES}/${session}/${part}`;
@@ -53,22 +52,64 @@ export interface MessageTemplate {
 
 const lines = (...parts: string[]) => parts.join("\n\n");
 
+/** "Continúa" (Joana, 2026-12). */
+export const EVALUATION_CONTINUE_BODY = lines(
+  "Hola {{nombre}},",
+  "Muchas gracias por tu interés en Clear Light y por la confianza que has puesto en nosotros. Hemos revisado tu solicitud con mucho cuidado y nos alegra mucho decirte que cumples todos los criterios para participar en el estudio.",
+  "En los próximos días nos pondremos en contacto contigo por WhatsApp para darte más información y explicarte con calma cómo será tu participación.",
+  "Mientras tanto, si tienes cualquier duda, puedes escribirnos o llamarnos al +34 694 26 92 23. Estaremos encantados de ayudarte.",
+  "Será un placer contar contigo.",
+  "Un saludo muy cordial,\n\nEl equipo de Clear Light",
+);
+
+/** "No continúa" (Joana, 2026-12). */
+export const EVALUATION_DECLINE_BODY = lines(
+  "Hola {{nombre}},",
+  "Muchas gracias por tu interés en Clear Light y por la confianza que has puesto en tu solicitud.",
+  "La hemos revisado con mucho cuidado y creemos que, en este momento, el estudio no se ajusta a tu situación. Por eso, lamentamos decirte que esta vez no podrás participar. Te agradecemos de corazón que quisieras formar parte de este proyecto.",
+  "Sabemos que vivir con una enfermedad puede ser un camino muy duro, y que es natural sentir tristeza, miedo u otras emociones difíciles. La ayuda psicológica puede ser un apoyo muy valioso, por lo que te animamos a buscarla si sientes que la necesitas, o a comentarlo con tu médico de cabecera.",
+  "Si en algún momento te sientes desbordado/a y necesitas hablar con alguien, puedes llamar al 717 003 717. Y si esos sentimientos se vuelven muy intensos o aparecen pensamientos de hacerte daño, puedes llamar al 024. Ambos teléfonos son gratuitos, confidenciales y están disponibles las 24 horas del día.",
+  "Si tienes cualquier pregunta, aquí estamos.",
+  "Un abrazo,\n\nEl equipo de Clear Light",
+);
+
+/**
+ * The control group's WhatsApp reminders for an unanswered questionnaire
+ * (D-158). Drafts for the team to review: copied and sent by hand.
+ */
+export const CONTROL_REMINDERS: { key: string; nameEs: string; bodyEs: string }[] = [
+  {
+    key: "m26-control-recordatorio-1",
+    nameEs: "26 · Control: recordatorio del cuestionario (1.º)",
+    bodyEs: lines(
+      "¡Hola, {{nombre}}! Te escribimos del estudio Clear Light. Hace unos días te enviamos por correo un cuestionario y todavía no nos consta tu respuesta.",
+      "¿Podrías responderlo cuando tengas un rato? No te llevará más de 20 minutos. Si no encuentras el correo, mira en la carpeta de correo no deseado o dínoslo por aquí y te lo reenviamos.",
+      "¡Gracias!\nEl equipo de Clear Light",
+    ),
+  },
+  {
+    key: "m27-control-recordatorio-2",
+    nameEs: "27 · Control: recordatorio del cuestionario (2.º)",
+    bodyEs: lines(
+      "¡Hola, {{nombre}}! Seguimos sin recibir tu cuestionario de Clear Light. Tu respuesta es muy importante: sin el grupo control no podríamos saber si el programa funciona.",
+      "Si algo te lo está poniendo difícil, escríbenos y lo resolvemos juntos.",
+      "Un saludo,\nEl equipo de Clear Light",
+    ),
+  },
+];
+
 export const MESSAGE_TEMPLATES: MessageTemplate[] = [
   // ─── Evaluación ───────────────────────────────────────────────────────────
+  // Joana's wording (2026-12, D-156): sent only when someone presses
+  // "Enviar correo" on the application card, never on their own.
   {
     key: "m01-evaluacion-positiva",
     stage: "ELIGIBILITY_CONFIRMED",
     channel: "EMAIL",
     audience: "PARTICIPANT",
     sessionCode: null,
-    nameEs: "Clear Light: cumples los criterios para participar en el estudio",
-    bodyEs: lines(
-      "Hola, {{nombre}}:",
-      "Gracias por tu interés en Clear Light. Hemos revisado tu solicitud y nos alegra decirte que cumples todos los criterios requeridos para participar en el estudio.",
-      "En los próximos días nos pondremos en contacto contigo para darte más información y detalles sobre tu participación.",
-      `Si tienes cualquier duda, escríbenos por WhatsApp al ${STUDY_WHATSAPP} o a ${STUDY_EMAIL}, o responde a este mensaje.`,
-      "Un saludo,\nEl equipo de Clear Light",
-    ),
+    nameEs: "Clear Light: ¡ya formas parte del estudio!",
+    bodyEs: EVALUATION_CONTINUE_BODY,
   },
   {
     key: "m02-evaluacion-negativa",
@@ -77,13 +118,7 @@ export const MESSAGE_TEMPLATES: MessageTemplate[] = [
     audience: "PARTICIPANT",
     sessionCode: null,
     nameEs: "Clear Light: respuesta a tu solicitud",
-    bodyEs: lines(
-      "Hola, {{nombre}}:",
-      "Muchas gracias por tu interés en Clear Light y por el tiempo y la confianza que has puesto en tu solicitud.",
-      "La hemos revisado con mucho cuidado y creemos que, en este momento, el estudio no se ajusta a tu situación. Por eso, lamentamos decirte que esta vez no podrás participar.",
-      "Sabemos que quizá esperabas otra respuesta, y te agradecemos de corazón que quisieras formar parte de este proyecto. Si tienes cualquier pregunta o quieres hablar con nosotros, aquí estamos.",
-      "Un abrazo,\nEl equipo de Clear Light",
-    ),
+    bodyEs: EVALUATION_DECLINE_BODY,
   },
 
   // ─── Grupo control (email) ────────────────────────────────────────────────

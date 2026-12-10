@@ -67,8 +67,13 @@ export async function deliverAutomaticEmail(params: {
   ruleKey: string;
   template: AutomaticTemplate;
   participantIds: readonly string[];
+  /**
+   * A person pressed "send" (D-156): the same single path to an inbox, but
+   * the row and the audit name them instead of SYSTEM. Same variable limits.
+   */
+  sentBy?: string;
 }): Promise<DeliveryResult> {
-  const { studyId, actionId, ruleKey, template } = params;
+  const { studyId, actionId, ruleKey, template, sentBy } = params;
 
   const problem = automaticTemplateProblem(template);
   if (problem) return { kind: "templateRefused", problem };
@@ -142,14 +147,14 @@ export async function deliverAutomaticEmail(params: {
           stage: template.stage,
           channel: template.channel,
           status: "SENT",
-          sentBy: null,
+          sentBy: sentBy ?? null,
         })
         .returning({ id: communications.id });
 
       await recordAuditEvent(tx, {
         studyId,
-        actor: { type: "SYSTEM" },
-        action: "communication.sent_automatically",
+        actor: sentBy ? { type: "STAFF", id: sentBy } : { type: "SYSTEM" },
+        action: sentBy ? "communication.sent_by_staff" : "communication.sent_automatically",
         entityType: "communication",
         entityId: created.id,
         after: {
@@ -158,7 +163,7 @@ export async function deliverAutomaticEmail(params: {
           templateVersion: template.version,
           channel: template.channel,
           ruleKey,
-          scheduledActionId: actionId,
+          ...(sentBy ? {} : { scheduledActionId: actionId }),
         },
       });
       return created.id;

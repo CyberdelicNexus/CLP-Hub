@@ -265,6 +265,7 @@ export default async function ParticipantsPage({
             reasonNotAllowed: t("participants.error.reasonNotAllowed"),
             reasonNotApplicable: t("participants.error.reasonNotApplicable"),
             noteTooLong: t("participants.error.noteTooLong"),
+            noteRequired: t("participants.error.noteRequired"),
           }}
           reasonLabels={{
             reason: t("participants.reason"),

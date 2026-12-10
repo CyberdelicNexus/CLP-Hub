@@ -36,6 +36,14 @@ export const studies = pgTable("studies", {
    * the team mailbox above (D-119). True for every study unless switched off.
    */
   notifyStaffOfInquiries: boolean("notify_staff_of_inquiries").notNull().default(true),
+  /**
+   * The email each evaluation outcome is sent with, when a person presses
+   * "Enviar correo" on the application card (D-156). Communication template
+   * ids, chosen in Configuración. Declared without `.references()` to keep
+   * the schema modules acyclic; the foreign keys are in SQL (migration 0036).
+   */
+  evaluationContinueTemplateId: uuid("evaluation_continue_template_id"),
+  evaluationDeclineTemplateId: uuid("evaluation_decline_template_id"),
   recruitmentStart: date("recruitment_start"),
   recruitmentEnd: date("recruitment_end"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

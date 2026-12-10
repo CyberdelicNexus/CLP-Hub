@@ -11,6 +11,8 @@ import type { ApplicationStatus, RecruitmentStatus } from "@/domain/recruitment"
 export const APPLICATION_TONES: Record<ApplicationStatus, StatusTone> = {
   SUBMITTED: "info",
   IN_REVIEW: "warning",
+  INCOMPLETE: "warning",
+  TEST: "neutral",
   ACCEPTED_FOR_SCREENING: "success",
   NOT_PURSUED: "neutral",
   WITHDRAWN: "neutral",

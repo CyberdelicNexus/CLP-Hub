@@ -161,9 +161,11 @@
     "status": {
       "SUBMITTED": "Received",
       "IN_REVIEW": "In review",
-      "ACCEPTED_FOR_SCREENING": "Moved to screening",
-      "NOT_PURSUED": "Not pursued",
-      "WITHDRAWN": "Withdrawn"
+      "ACCEPTED_FOR_SCREENING": "Continues",
+      "NOT_PURSUED": "Does not continue",
+      "WITHDRAWN": "Withdrawn",
+      "INCOMPLETE": "Incomplete",
+      "TEST": "Test"
     },
     "action": {
       "SUBMITTED": "Mark as received",
@@ -212,7 +214,7 @@
     "intakeButton": "Record a Qualtrics response",
     "kpiLabel": "Applications and screening in numbers",
     "card": {
-      "statusLabel": "Application status",
+      "statusLabel": "Application evaluation",
       "noTransitions": "Final status",
       "screeningWhen": "Screening date",
       "schedule": "Schedule",
@@ -224,6 +226,44 @@
       "noResultTitle": "No result",
       "openParticipant": "Open participant {code}",
       "readOnlyScreening": "Read only: you cannot manage the screening."
+    },
+    "evaluation": {
+      "declineTitle": "Does not continue · {code}",
+      "declineBoundary": "The evaluation happened in Qualtrics: only its outcome and reason are recorded here. No email is sent until you press “Send email”.",
+      "reason": "Reason",
+      "other": "Which one? (one line, no detailed clinical information)",
+      "otherPlaceholder": "Give the reason",
+      "confirm": "Save “Does not continue”",
+      "noReasons": "No reasons are configured for this study.",
+      "recorded": "Saved",
+      "reasonShown": "Reason:",
+      "reasonRequiredHere": "For “Does not continue”, use the card's dropdown: it asks for the reason."
+    },
+    "email": {
+      "sendContinue": "Send welcome email",
+      "sendDecline": "Send reply email",
+      "previewTitle": "Review and send the email",
+      "previewHelp": "This is what they will receive. It goes only to this person, and only when you press “Send”.",
+      "send": "Send",
+      "sent": "Email sent",
+      "sentOn": "Email sent on {date}",
+      "noEmail": "No email address on file: cannot send.",
+      "notConfigured": "No email is configured for this outcome (Settings → Evaluation emails).",
+      "error": {
+        "forbidden": "You may not send this email.",
+        "invalid": "Could not send.",
+        "failed": "The email could not be sent. Try again.",
+        "notDecided": "The application has no outcome yet.",
+        "notConfigured": "No email is configured for this outcome.",
+        "templateRefused": "The template uses variables that cannot be sent automatically (only name, code and cohort).",
+        "alreadySent": "This email was already sent.",
+        "mailNotConfigured": "Email sending is not configured in this environment.",
+        "noEmail": "This person has no email address on file.",
+        "missingValues": "A value needed by the email is missing (for example, the name).",
+        "rejected": "The email provider refused the message.",
+        "network": "The email provider could not be reached.",
+        "notFound": "Application not found."
+      }
     }
   },
   "participants": {
@@ -327,7 +367,8 @@
       "noteTooLong": "The note is too long or contains line breaks.",
       "scopesNotAllowed": "A digital consent cannot carry additional authorizations.",
       "unknownScope": "One of the authorizations is not configured for this study.",
-      "duplicateEmail": "Another participant in this study already uses this email."
+      "duplicateEmail": "Another participant in this study already uses this email.",
+      "noteRequired": "This reason needs you to say which."
     },
     "reason": "Reason",
     "reasonRequiredHint": "Required for “Not eligible” and “Needs review”.",
@@ -366,6 +407,11 @@
       "espana": "In Spain",
       "fuera": "Outside Spain",
       "sin-indicar": "Country not given"
+    },
+    "code": {
+      "edit": "Edit code",
+      "saved": "Code saved",
+      "help": "Cohort code: the group's letter, participant number (2 digits) and cohort number, e.g. P011 or C021."
     }
   },
   "screening": {
@@ -382,7 +428,7 @@
   "cohorts": {
     "plan": {
       "title": "Communication plan",
-      "help": "This group has no sessions: it receives messages. Give each one a date and time. Emails that can go out on their own are sent at that time, one per person; the rest stay as reminders with the text ready to copy.",
+      "help": "This group has no sessions: it receives the questionnaires at three moments. Give each message a date and time. Once automatic emails are switched on, those that can go out on their own are sent at that time, one per person; the rest stay as reminders with the text ready to copy.",
       "followedDates": "Dates of {code}",
       "noFollowedDates": "The followed cohort has no sessions scheduled yet.",
       "empty": "No messages in the plan yet.",
@@ -512,7 +558,9 @@
       "armAny": "Any arm",
       "pair": "Follows the calendar of",
       "pairHelp": "For a control-group cohort: its automatic emails are timed by the sessions of the chosen cohort. Leave it empty if the cohort has its own sessions.",
-      "pairNone": "None (own sessions)"
+      "pairNone": "None (own sessions)",
+      "number": "Cohort number",
+      "numberHelp": "For participant codes: with number 1 and group letter “P”, people added become P011, P021, P031… The letter is set in Settings → Groups. Empty: no codes are assigned when adding people."
     },
     "error": {
       "invalid": "That change is not allowed.",
@@ -528,7 +576,12 @@
       "sameCohort": "They are already in that cohort.",
       "sizeUnder": "The cohort is below its configured minimum.",
       "sizeOver": "The cohort is above its configured maximum.",
-      "pairUnavailable": "That cohort already has a pair, or pairing it would make a chain. Each cohort pairs with exactly one."
+      "pairUnavailable": "That cohort already has a pair, or pairing it would make a chain. Each cohort pairs with exactly one.",
+      "duplicateNumber": "Another cohort of the same group already has that number.",
+      "invalidCode": "That code does not have a valid shape. Use, for example, P011 or C021.",
+      "codeTaken": "Another participant already has that code.",
+      "invalidPrefix": "The letter must be a single capital.",
+      "cohortCodesExhausted": "This cohort has already used numbers 01 to 99."
     },
     "glance": {
       "title": "At a glance",
@@ -576,7 +629,34 @@
       "aria": "Filter cohorts by group",
       "empty": "No cohorts in this group yet."
     },
-    "backToGrid": "All cohorts"
+    "backToGrid": "All cohorts",
+    "control": {
+      "off": "Automatic emails switched off",
+      "offHelp": "No email from this plan goes out until you press “Activate”. Add the control group's people first.",
+      "activate": "Activate automatic emails",
+      "deactivate": "Switch off",
+      "activatedOn": "Automatic emails switched on on {date} by {by}",
+      "confirmTitle": "Activate the automatic emails?",
+      "confirmBody": "{emails} planned emails will be sent to the {members} people in the cohort, each on its date. If a date has already passed, that email goes out now. WhatsApp messages are still copied and sent by hand.",
+      "confirm": "Activate",
+      "track": "Follow up who answers",
+      "reminderTemplate": "WhatsApp reminder:",
+      "noReminderTemplate": "None",
+      "followUpTitle": "Questionnaire follow-up",
+      "followUpHelp": "Mark who answered from what you see in Qualtrics. For anyone who has not, copy the reminder, send it on WhatsApp and it is noted. If they still have not answered after the reminders, mark them “No response”.",
+      "member": "Participant",
+      "status": {
+        "PENDING": "Pending",
+        "RESPONDED": "Responded",
+        "NO_RESPONSE": "No response"
+      },
+      "reminders": "Reminders",
+      "lastReminder": "last {date}",
+      "copyReminder": "Copy reminder",
+      "noReminder": "No reminder template",
+      "summary": "{responded} responded · {pending} pending · {none} no response",
+      "noMembers": "No one is in this cohort yet."
+    }
   },
   "sessions": {
     "subtitle": "Scheduled cohort sessions.",
@@ -1084,7 +1164,18 @@
       "visit__questionnaire_recorded": "Questionnaire marked as completed",
       "visit__questionnaire_cleared": "Questionnaire unticked",
       "initial_visit__rescheduled": "Initial session moved to another date",
-      "participant__residence_country_set": "Country of residence updated"
+      "participant__residence_country_set": "Country of residence updated",
+      "cohort_plan__activated": "Cohort automatic emails switched on",
+      "cohort_plan__deactivated": "Cohort automatic emails switched off",
+      "cohort_plan__follow_up_changed": "Message follow-up changed",
+      "cohort_plan__reminder_recorded": "WhatsApp reminder recorded",
+      "cohort_plan__response_recorded": "Questionnaire response recorded",
+      "communication__sent_by_staff": "Email sent by a person",
+      "eligibility_reason__created": "Exclusion reason created",
+      "eligibility_reason__updated": "Exclusion reason edited",
+      "participant__code_changed": "Participant code changed",
+      "study__evaluation_templates_changed": "Evaluation emails changed",
+      "study_arm__code_prefix_changed": "Group code letter changed"
     }
   },
   "logistics": {
@@ -1610,7 +1701,14 @@
     },
     "contactEmail": "Team mailbox",
     "contactEmailHelp": "Gets the notice for every new inquiry, alongside the people who answer inquiries, and is the reply-to address of the emails the Hub sends on its own. Leave it empty to not use one.",
-    "notifyStaffOfInquiries": "Also notify the people who answer inquiries of each new inquiry and application (otherwise only the team mailbox)"
+    "notifyStaffOfInquiries": "Also notify the people who answer inquiries of each new inquiry and application (otherwise only the team mailbox)",
+    "evaluationEmails": {
+      "title": "Evaluation emails",
+      "continue": "Email for “Continues”",
+      "decline": "Email for “Does not continue”",
+      "none": "None",
+      "help": "Sent only when someone presses “Send email” on the application card. Lists email templates to one person that use only name, code or cohort."
+    }
   },
   "program": {
     "scheduling": {
@@ -1668,6 +1766,8 @@
     "name": "Name",
     "physicalConsent": "Signs on paper",
     "physicalConsentField": "This group also signs a paper consent, sent with the headset",
-    "help": "The code appears in the history and cannot be changed here: choose it carefully."
+    "help": "The code appears in the history and cannot be changed here: choose it carefully.",
+    "codePrefix": "Code letter",
+    "codePrefixHelp": "The letter each group's cohort codes start with (P for intervention, C for control). Empty: someone added to that group's cohort keeps their code."
   }
 }

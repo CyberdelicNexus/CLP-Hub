@@ -131,6 +131,12 @@ template with placeholders intact, so "what did we send on the 4th" is answerabl
 without a second copy of the person's name and location. There is no inbound path
 and no reply column: this application never holds a WhatsApp conversation.
 
+### The evaluation reasons (D-155)
+
+The reasons offered for "No continúa" on a Solicitudes card are CLP configuration, entered as the researcher (Joana) listed them on 2026-12-10. Some of them name a clinical criterion ("Problemas de salud mental graves", "No tiene una enfermedad potencialmente mortal", "Percepción de amenaza menor que 5"), which departs from the rule above that a reason says *that* a criterion was not met, never which. The founder chose to store them as listed; this is a recorded researcher decision, not a code default, and the question of whether that is acceptable under the study's data-protection approval stays open (see decisions, Open questions). The codes remain plain labels: no score, no answer and no free clinical text is stored, the "Otros" note is the usual 280-character single line, and the evaluation itself happens in Qualtrics.
+
+The control group's follow-up (D-158) stores only whether a person was marked as having answered a questionnaire, never the answers.
+
 ## Explicit non-features
 
 - No randomization algorithm. The `RandomizationProvider` interface exists in

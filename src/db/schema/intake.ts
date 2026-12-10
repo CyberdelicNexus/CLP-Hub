@@ -41,6 +41,8 @@ export const eligibilityReasons = pgTable(
     appliesTo: eligibilityStatusEnum("applies_to").array().notNull(),
     position: integer("position").notNull().default(0),
     active: boolean("active").notNull().default(true),
+    /** "Otros, ¿cuál?": refused without the one-line note (D-155). */
+    requiresNote: boolean("requires_note").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

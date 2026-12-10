@@ -161,9 +161,11 @@
     "status": {
       "SUBMITTED": "Recibida",
       "IN_REVIEW": "En revisión",
-      "ACCEPTED_FOR_SCREENING": "Pasa a evaluación",
+      "ACCEPTED_FOR_SCREENING": "Continúa",
       "NOT_PURSUED": "No continúa",
-      "WITHDRAWN": "Retirada"
+      "WITHDRAWN": "Retirada",
+      "INCOMPLETE": "Incompleta",
+      "TEST": "Prueba"
     },
     "action": {
       "SUBMITTED": "Marcar como recibida",
@@ -212,7 +214,7 @@
     "intakeButton": "Registrar respuesta de Qualtrics",
     "kpiLabel": "Solicitudes y evaluación en cifras",
     "card": {
-      "statusLabel": "Estado de la solicitud",
+      "statusLabel": "Evaluación de la solicitud",
       "noTransitions": "Estado final",
       "screeningWhen": "Fecha de la evaluación",
       "schedule": "Agendar",
@@ -224,6 +226,44 @@
       "noResultTitle": "Sin resultado",
       "openParticipant": "Abrir participante {code}",
       "readOnlyScreening": "Solo lectura: no puedes gestionar la evaluación."
+    },
+    "evaluation": {
+      "declineTitle": "No continúa · {code}",
+      "declineBoundary": "La evaluación se hizo en Qualtrics: aquí solo se registra su resultado y el motivo. No se envía ningún correo hasta que pulses «Enviar correo».",
+      "reason": "Motivo",
+      "other": "¿Cuál? (una línea, sin información clínica detallada)",
+      "otherPlaceholder": "Indica el motivo",
+      "confirm": "Guardar «No continúa»",
+      "noReasons": "No hay motivos configurados para este estudio.",
+      "recorded": "Guardado",
+      "reasonShown": "Motivo:",
+      "reasonRequiredHere": "Para «No continúa», usa el desplegable de la tarjeta: pide el motivo."
+    },
+    "email": {
+      "sendContinue": "Enviar correo de bienvenida",
+      "sendDecline": "Enviar correo de respuesta",
+      "previewTitle": "Revisar y enviar el correo",
+      "previewHelp": "Así lo recibirá. Se envía solo a esta persona, y solo al pulsar «Enviar».",
+      "send": "Enviar",
+      "sent": "Correo enviado",
+      "sentOn": "Correo enviado el {date}",
+      "noEmail": "Sin correo electrónico registrado: no se puede enviar.",
+      "notConfigured": "No hay correo configurado para este resultado (Configuración → Correos de la evaluación).",
+      "error": {
+        "forbidden": "No tienes permiso para enviar este correo.",
+        "invalid": "No se pudo enviar.",
+        "failed": "No se pudo enviar el correo. Inténtalo de nuevo.",
+        "notDecided": "La solicitud aún no tiene resultado.",
+        "notConfigured": "No hay correo configurado para este resultado.",
+        "templateRefused": "La plantilla usa variables que no se pueden enviar automáticamente (solo nombre, código y cohorte).",
+        "alreadySent": "Este correo ya se envió.",
+        "mailNotConfigured": "El envío de correo no está configurado en este entorno.",
+        "noEmail": "Esta persona no tiene correo electrónico registrado.",
+        "missingValues": "Falta algún dato para completar el correo (por ejemplo, el nombre).",
+        "rejected": "El proveedor de correo rechazó el envío.",
+        "network": "No se pudo contactar con el proveedor de correo.",
+        "notFound": "No se encontró la solicitud."
+      }
     }
   },
   "participants": {
@@ -327,7 +367,8 @@
       "noteTooLong": "La nota es demasiado larga o contiene saltos de línea.",
       "scopesNotAllowed": "El consentimiento digital no admite autorizaciones adicionales.",
       "unknownScope": "Alguna autorización no está configurada en este estudio.",
-      "duplicateEmail": "Otro participante de este estudio ya usa este correo."
+      "duplicateEmail": "Otro participante de este estudio ya usa este correo.",
+      "noteRequired": "Este motivo necesita que indiques cuál."
     },
     "reason": "Motivo",
     "reasonRequiredHint": "Obligatorio para «No elegible» y «Requiere revisión».",
@@ -366,6 +407,11 @@
       "espana": "En España",
       "fuera": "Fuera de España",
       "sin-indicar": "País sin indicar"
+    },
+    "code": {
+      "edit": "Editar código",
+      "saved": "Código guardado",
+      "help": "Código de cohorte: letra del grupo, número de participante (2 cifras) y número de cohorte, p. ej. P011 o C021."
     }
   },
   "screening": {
@@ -382,7 +428,7 @@
   "cohorts": {
     "plan": {
       "title": "Plan de comunicación",
-      "help": "Este grupo no tiene sesiones: recibe mensajes. Pon fecha y hora a cada uno. Los correos que pueden salir solos se envían a esa hora, uno por persona; el resto queda como recordatorio con el texto listo para copiar.",
+      "help": "Este grupo no tiene sesiones: recibe los cuestionarios en tres momentos. Pon fecha y hora a cada mensaje. Una vez activados los correos automáticos, los que pueden salir solos se envían a esa hora, uno por persona; el resto queda como recordatorio con el texto listo para copiar.",
       "followedDates": "Fechas de {code}",
       "noFollowedDates": "La cohorte que sigue todavía no tiene sesiones programadas.",
       "empty": "Todavía no hay mensajes en el plan.",
@@ -512,7 +558,9 @@
       "armAny": "Cualquier grupo",
       "pair": "Sigue el calendario de",
       "pairHelp": "Para una cohorte del grupo control: sus emails automáticos se programan con las sesiones de la cohorte elegida. Déjalo vacío si la cohorte tiene sus propias sesiones.",
-      "pairNone": "Ninguna (sesiones propias)"
+      "pairNone": "Ninguna (sesiones propias)",
+      "number": "Número de cohorte",
+      "numberHelp": "Para los códigos de participante: con el número 1 y la letra del grupo «P», quien se añada será P011, P021, P031… Se configura la letra en Configuración → Grupos. Vacío: no se asignan códigos al añadir personas."
     },
     "error": {
       "invalid": "Ese cambio no es posible.",
@@ -528,7 +576,12 @@
       "sameCohort": "Ya pertenece a esa cohorte.",
       "sizeUnder": "La cohorte está por debajo del mínimo configurado.",
       "sizeOver": "La cohorte está por encima del máximo configurado.",
-      "pairUnavailable": "Esa cohorte ya tiene pareja, o emparejarla formaría una cadena. Cada cohorte solo se empareja con una."
+      "pairUnavailable": "Esa cohorte ya tiene pareja, o emparejarla formaría una cadena. Cada cohorte solo se empareja con una.",
+      "duplicateNumber": "Otra cohorte del mismo grupo ya tiene ese número.",
+      "invalidCode": "Ese código no tiene un formato válido. Usa, por ejemplo, P011 o C021.",
+      "codeTaken": "Otro participante ya tiene ese código.",
+      "invalidPrefix": "La letra debe ser una sola mayúscula.",
+      "cohortCodesExhausted": "Esta cohorte ya ha usado los números 01 a 99."
     },
     "glance": {
       "title": "De un vistazo",
@@ -576,7 +629,34 @@
       "aria": "Filtrar cohortes por grupo",
       "empty": "Ninguna cohorte de este grupo todavía."
     },
-    "backToGrid": "Todas las cohortes"
+    "backToGrid": "Todas las cohortes",
+    "control": {
+      "off": "Correos automáticos desactivados",
+      "offHelp": "No sale ningún correo de este plan hasta que pulses «Activar». Añade antes a las personas del grupo control.",
+      "activate": "Activar correos automáticos",
+      "deactivate": "Desactivar",
+      "activatedOn": "Correos automáticos activados el {date} por {by}",
+      "confirmTitle": "¿Activar los correos automáticos?",
+      "confirmBody": "Se enviarán {emails} correos programados a las {members} personas de la cohorte, cada uno en su fecha. Si alguna fecha ya ha pasado, ese correo sale ahora. Los mensajes de WhatsApp siguen siendo para copiar y enviar a mano.",
+      "confirm": "Activar",
+      "track": "Seguir quién responde",
+      "reminderTemplate": "Recordatorio por WhatsApp:",
+      "noReminderTemplate": "Ninguno",
+      "followUpTitle": "Seguimiento de los cuestionarios",
+      "followUpHelp": "Marca quién ha respondido según lo que veas en Qualtrics. A quien no haya respondido, copia el recordatorio, envíalo por WhatsApp y queda anotado. Si tras los recordatorios sigue sin responder, márcalo como «Sin respuesta».",
+      "member": "Participante",
+      "status": {
+        "PENDING": "Pendiente",
+        "RESPONDED": "Respondido",
+        "NO_RESPONSE": "Sin respuesta"
+      },
+      "reminders": "Recordatorios",
+      "lastReminder": "último {date}",
+      "copyReminder": "Copiar recordatorio",
+      "noReminder": "Sin plantilla de recordatorio",
+      "summary": "{responded} respondido · {pending} pendiente · {none} sin respuesta",
+      "noMembers": "Aún no hay personas en esta cohorte."
+    }
   },
   "sessions": {
     "subtitle": "Sesiones programadas de las cohortes.",
@@ -1084,7 +1164,18 @@
       "visit__questionnaire_recorded": "Cuestionario marcado como completado",
       "visit__questionnaire_cleared": "Cuestionario desmarcado",
       "initial_visit__rescheduled": "Sesión inicial cambiada de fecha",
-      "participant__residence_country_set": "País de residencia actualizado"
+      "participant__residence_country_set": "País de residencia actualizado",
+      "cohort_plan__activated": "Correos automáticos de la cohorte activados",
+      "cohort_plan__deactivated": "Correos automáticos de la cohorte desactivados",
+      "cohort_plan__follow_up_changed": "Seguimiento de respuesta del mensaje cambiado",
+      "cohort_plan__reminder_recorded": "Recordatorio por WhatsApp registrado",
+      "cohort_plan__response_recorded": "Respuesta al cuestionario registrada",
+      "communication__sent_by_staff": "Email enviado por una persona",
+      "eligibility_reason__created": "Motivo de exclusión creado",
+      "eligibility_reason__updated": "Motivo de exclusión editado",
+      "participant__code_changed": "Código de participante cambiado",
+      "study__evaluation_templates_changed": "Correos de la evaluación cambiados",
+      "study_arm__code_prefix_changed": "Letra de código del grupo cambiada"
     }
   },
   "logistics": {
@@ -1610,7 +1701,14 @@
     },
     "contactEmail": "Buzón del equipo",
     "contactEmailHelp": "Recibe el aviso de cada consulta nueva, además de las personas que responden consultas, y es la dirección de respuesta de los emails que el Hub envía solo. Déjalo vacío para no usarlo.",
-    "notifyStaffOfInquiries": "Avisar de cada consulta y solicitud nueva también a quienes responden consultas (si no, solo al buzón del equipo)"
+    "notifyStaffOfInquiries": "Avisar de cada consulta y solicitud nueva también a quienes responden consultas (si no, solo al buzón del equipo)",
+    "evaluationEmails": {
+      "title": "Correos de la evaluación",
+      "continue": "Correo para «Continúa»",
+      "decline": "Correo para «No continúa»",
+      "none": "Ninguno",
+      "help": "Solo se envían cuando alguien pulsa «Enviar correo» en la tarjeta de la solicitud. Aparecen las plantillas de correo a una persona que solo usan nombre, código o cohorte."
+    }
   },
   "program": {
     "scheduling": {
@@ -1668,6 +1766,8 @@
     "name": "Nombre",
     "physicalConsent": "Firma en papel",
     "physicalConsentField": "Este grupo firma también un consentimiento en papel, que llega con las gafas",
-    "help": "El código aparece en el historial y no se puede cambiar desde aquí: elígelo con cuidado."
+    "help": "El código aparece en el historial y no se puede cambiar desde aquí: elígelo con cuidado.",
+    "codePrefix": "Letra de código",
+    "codePrefixHelp": "La letra con la que empiezan los códigos de las cohortes de cada grupo (P para intervención, C para control). Vacía: al añadir a alguien a una cohorte de ese grupo, conserva su código."
   }
 }

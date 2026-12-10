@@ -124,6 +124,8 @@ export interface EligibilityReason {
   appliesTo: readonly EligibilityStatus[];
   position: number;
   active: boolean;
+  /** "Otros, ¿cuál?": the note is required (D-155). Absent means false. */
+  requiresNote?: boolean;
 }
 
 /** Reasons offered for a given determination, in configured order. */
@@ -147,7 +149,8 @@ export type ReasonProblem =
   | "reasonRequired"
   | "reasonNotAllowed"
   | "reasonNotApplicable"
-  | "noteTooLong";
+  | "noteTooLong"
+  | "noteRequired";
 
 export function validateReason(input: {
   status: EligibilityStatus;
@@ -160,6 +163,7 @@ export function validateReason(input: {
   if (!reason && requiresReason(status)) return "reasonRequired";
   if (reason && !reason.appliesTo.includes(status)) return "reasonNotApplicable";
   if (note && !isValidReasonNote(note)) return "noteTooLong";
+  if (reason?.requiresNote && !note) return "noteRequired";
 
   return null;
 }

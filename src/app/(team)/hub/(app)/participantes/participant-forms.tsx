@@ -235,6 +235,8 @@ export interface ReasonOption {
   label: string;
   /** Eligibility statuses this reason applies to. */
   appliesTo: string[];
+  /** "Otros, ¿cuál?": the note is required (D-155). */
+  requiresNote?: boolean;
 }
 
 /**

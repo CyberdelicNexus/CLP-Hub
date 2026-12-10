@@ -6,7 +6,7 @@ Core model: **Study → Study Arm → Cohort → Participant → State → Event
 
 | Table | Purpose | Notes |
 |---|---|---|
-| `studies` | Multi-study root | `code` unique, `status`, `default_locale`, `timezone`, recruitment window |
+| `studies` | Multi-study root | `code` unique, `status`, `default_locale`, `timezone`, recruitment window; `evaluation_continue_template_id` / `evaluation_decline_template_id` name the emails sent by hand from a Solicitudes card (D-156) |
 | `users` | Staff profiles | `id` = `auth.users.id`; `preferred_locale`; `active` (deactivate, never delete) |
 | `user_roles` | Study-scoped role grants | Historical: `revoked_at` instead of delete; one active grant per (user, study, role) |
 | `audit_events` | Append-only audit log | Trigger blocks UPDATE/DELETE; `action` must match `<entity>.<verb>` |
@@ -45,8 +45,8 @@ Phase 2 code path can set them (D-017).
 
 | Table | Purpose | Notes |
 |---|---|---|
-| `study_arms` | Arm configuration | Labels only. **No allocation ratio column** — this system does not allocate |
-| `cohorts` | Group lifecycle | Forward-only status (D-023); capacity is informational |
+| `study_arms` | Arm configuration | Labels only. **No allocation ratio column** — this system does not allocate. `participant_code_prefix` (one letter, P / C) builds cohort codes (D-157) |
+| `cohorts` | Group lifecycle | Forward-only status (D-023); capacity is informational. `number` (unique per arm) builds member codes (D-157); `plan_activated_at` gates automatic plan emails (D-158) |
 | `cohort_staff` | Who runs which cohort | Historical; also the narrowing behind `cohorts.read.all` (D-022) |
 | `participant_cohort_assignments` | Membership | Historical; one active cohort per participant |
 | `randomizations` | Recorded allocation outcome | Manual entry only; one per participant; never generated (D-018/D-021) |
@@ -79,7 +79,7 @@ validated on save and on read — never HTML (D-027).
 
 | Table | Purpose | Notes |
 |---|---|---|
-| `eligibility_reasons` | Why a determination came out as it did | Wording is configuration; the CONSORT category is a fixed enum (D-030). A reason states *that* a criterion was not met, never which |
+| `eligibility_reasons` | Why a determination came out as it did | Wording is configuration; the CONSORT category is a fixed enum (D-030). A reason states *that* a criterion was not met, never which, except CLP's evaluation reasons, a recorded researcher decision (D-155). `requires_note` makes the 280-character note mandatory ("Otros") |
 | `qualtrics_field_mappings` | Configuration for a future READ-ONLY integration | **No transfer is implemented.** A check constraint refuses IDENTIFIABLE and RESEARCH source classes outright (D-031) |
 
 Also adds `studies.screening_url` and `studies.qualtrics_mode`,
@@ -255,7 +255,8 @@ card keeps `initial_visits` in step (`syncInitialVisit`, D-140).
 | `session_templates.attendance` | `GROUP` (one date for the cohort, as before) or `INDIVIDUAL` (a visit per participant) |
 | `session_templates.device_handoff` | `NONE`, `DELIVERY` or `PICKUP`: whether an individual visit is when the headset is handed over or collected. Configuration (Configuración → programme); never moves a device by itself |
 | `participant_visits` | One participant's date for an INDIVIDUAL session (S0's video call once the posted headset has arrived, the POST return by courier, D-154). Unique per participant and template. A plan; the hand-over and return stay on `device_assignments`, recorded by staff |
-| `cohort_planned_messages` | A cohort's dated message plan (the control group, which has no sessions). Unique per cohort and template. An EMAIL the D-116 limits allow is sent at `send_at` by the processor; anything else is a dated reminder to copy. Locked once processed (`SENT`/`PARTIAL`/`FAILED`) |
+| `cohort_planned_messages` | A cohort's dated message plan (the control group, which has no sessions). Unique per cohort and template. An EMAIL the D-116 limits allow is sent at `send_at` by the processor; anything else is a dated reminder to copy. Locked once processed (`SENT`/`PARTIAL`/`FAILED`). `expects_response` and `reminder_template_id` set up the follow-up (D-158) |
+| `cohort_plan_responses` | One member's answer state for one plan entry that expects a response: `PENDING` / `RESPONDED` / `NO_RESPONSE`, reminders sent (0..50), last reminder time. Marked by staff, never read from Qualtrics (D-158) |
 
 `devices` rows can now be renamed (`device.updated`) and removed: deleted when
 nothing ever referred to them, otherwise deactivated (`active = false`) so their

@@ -223,6 +223,11 @@ export default async function CohortsPage({
                     invalid: t("cohorts.error.invalid"),
                     duplicateCode: t("cohorts.error.duplicateCode"),
                     pairUnavailable: t("cohorts.error.pairUnavailable"),
+                    duplicateNumber: t("cohorts.error.duplicateNumber"),
+                    invalidCode: t("cohorts.error.invalidCode"),
+                    codeTaken: t("cohorts.error.codeTaken"),
+                    invalidPrefix: t("cohorts.error.invalidPrefix"),
+                    cohortCodesExhausted: t("cohorts.error.cohortCodesExhausted"),
                     failed: t("cohorts.error.failed"),
                   },
                 }}

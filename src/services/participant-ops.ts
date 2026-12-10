@@ -34,6 +34,7 @@ import {
   type ScopeProblem,
 } from "@/domain/consent";
 import {
+  REASON_CODE_PATTERN,
   validateReason,
   type EligibilityReason,
   type ReasonProblem,
@@ -476,12 +477,95 @@ export async function listEligibilityReasons(studyId: string): Promise<Eligibili
       appliesTo: eligibilityReasons.appliesTo,
       position: eligibilityReasons.position,
       active: eligibilityReasons.active,
+      requiresNote: eligibilityReasons.requiresNote,
     })
     .from(eligibilityReasons)
     .where(eq(eligibilityReasons.studyId, studyId))
     .orderBy(eligibilityReasons.position, eligibilityReasons.code);
 
   return rows as EligibilityReason[];
+}
+
+/**
+ * Create or update one configured reason (D-155), audited. Reasons are never
+ * deleted (an exclusion recorded against one must stay readable): `active:
+ * false` retires one. There is no admin screen for this yet; the team's list
+ * arrives through `scripts/seed-evaluation.ts`.
+ */
+export async function configureEligibilityReason(params: {
+  studyId: string;
+  actorId: string;
+  code: string;
+  category: EligibilityReason["category"];
+  labelEs: string;
+  appliesTo: EligibilityStatus[];
+  position: number;
+  active: boolean;
+  requiresNote: boolean;
+}): Promise<"created" | "updated" | "unchanged"> {
+  const { studyId, actorId } = params;
+  if (!REASON_CODE_PATTERN.test(params.code) || params.appliesTo.includes("ELIGIBLE") || params.appliesTo.includes("PENDING")) {
+    throw new ReasonError("reasonNotApplicable");
+  }
+  return getDb().transaction(async (tx) => {
+    const [current] = await tx
+      .select()
+      .from(eligibilityReasons)
+      .where(and(eq(eligibilityReasons.studyId, studyId), eq(eligibilityReasons.code, params.code)))
+      .limit(1);
+    const next = {
+      category: params.category,
+      labelEs: params.labelEs,
+      appliesTo: params.appliesTo,
+      position: params.position,
+      active: params.active,
+      requiresNote: params.requiresNote,
+    };
+    if (!current) {
+      const [created] = await tx
+        .insert(eligibilityReasons)
+        .values({ studyId, code: params.code, ...next })
+        .returning({ id: eligibilityReasons.id });
+      await recordAuditEvent(tx, {
+        studyId,
+        actor: { type: "STAFF", id: actorId },
+        action: "eligibility_reason.created",
+        entityType: "eligibility_reason",
+        entityId: created.id,
+        after: { code: params.code, ...next },
+      });
+      return "created";
+    }
+    const same =
+      current.category === next.category &&
+      current.labelEs === next.labelEs &&
+      current.position === next.position &&
+      current.active === next.active &&
+      current.requiresNote === next.requiresNote &&
+      current.appliesTo.join() === next.appliesTo.join();
+    if (same) return "unchanged";
+    await tx
+      .update(eligibilityReasons)
+      .set({ ...next, updatedAt: new Date() })
+      .where(eq(eligibilityReasons.id, current.id));
+    await recordAuditEvent(tx, {
+      studyId,
+      actor: { type: "STAFF", id: actorId },
+      action: "eligibility_reason.updated",
+      entityType: "eligibility_reason",
+      entityId: current.id,
+      before: {
+        category: current.category,
+        labelEs: current.labelEs,
+        appliesTo: current.appliesTo,
+        position: current.position,
+        active: current.active,
+        requiresNote: current.requiresNote,
+      },
+      after: { code: params.code, ...next },
+    });
+    return "updated";
+  });
 }
 
 /** One reason, scoped to the study and required to be active to be attachable. */
@@ -500,6 +584,7 @@ async function loadReason(
       appliesTo: eligibilityReasons.appliesTo,
       position: eligibilityReasons.position,
       active: eligibilityReasons.active,
+      requiresNote: eligibilityReasons.requiresNote,
     })
     .from(eligibilityReasons)
     .where(
@@ -802,9 +887,24 @@ export async function recordEligibilityMove(params: {
   reasonId?: string | null;
   reasonNote?: string | null;
 }): Promise<void> {
-  const { studyId, participantId, actorId, result, reasonId, reasonNote } = params;
+  await getDb().transaction((tx) => recordEligibilityMoveIn(tx, params));
+}
 
-  await getDb().transaction(async (tx) => {
+/** `recordEligibilityMove` inside a caller's transaction (D-155's evaluation write). */
+export async function recordEligibilityMoveIn(
+  tx: DbExecutor,
+  params: {
+    studyId: string;
+    participantId: string;
+    actorId: string;
+    result: Exclude<EligibilityStatus, "PENDING">;
+    reasonId?: string | null;
+    reasonNote?: string | null;
+    via?: string;
+  },
+): Promise<void> {
+  const { studyId, participantId, actorId, result, reasonId, reasonNote } = params;
+  {
     const [participant] = await tx
       .select({ code: participants.code })
       .from(participants)
@@ -834,12 +934,12 @@ export async function recordEligibilityMove(params: {
         entityType: "screening",
         entityId: screeningId,
         after: { participantCode: participant.code, status: "SCHEDULED", scheduledAt: null },
-        metadata: { via: "participants_board" },
+        metadata: { via: params.via ?? "participants_board" },
       });
     }
 
     await completeScreeningIn(tx, { studyId, screeningId, actorId, result, reasonId, reasonNote });
-  });
+  }
 }
 
 /** Close a scheduled screening that did not produce a result. */

@@ -5,18 +5,33 @@ import { z } from "zod";
 import { assertPermission, AuthorizationError } from "@/auth/authorize";
 import { getStudyContext } from "@/auth/study-context";
 import { TEAM_BASE_PATH } from "@/domain/navigation";
-import { APPLICATION_STATUSES } from "@/domain/recruitment";
+import { APPLICATION_STATUSES, EVALUATION_DECISION_STATUSES, isEvaluationDecisionStatus } from "@/domain/recruitment";
 import { logger } from "@/lib/logger";
+import { EvaluationEmailRefused, sendEvaluationEmail } from "@/services/evaluation-email";
+import {
+  InvalidTransitionError as EligibilityTransitionError,
+  NotFoundError as ParticipantNotFoundError,
+  ReasonError,
+} from "@/services/participant-ops";
 import {
   DuplicateExternalRefError,
   InvalidExternalRefError,
   InvalidTransitionError,
+  recordEvaluationDecision,
   recordQualtricsIntake,
   setApplicationStatus,
 } from "@/services/recruitment";
 import { EXTERNAL_REF_MAX_LENGTH, isValidExternalRef } from "@/domain/intake";
 
-export type StatusActionState = { error: "forbidden" | "invalid" | "failed" | null; ok?: boolean };
+export type StatusActionState = {
+  error: "forbidden" | "invalid" | "failed" | "reasonRequired" | null;
+  ok?: boolean;
+};
+
+/** Both callers' shapes accept `error: "reasonRequired"`. */
+function reasonNeeded(): { error: "reasonRequired"; ok: false } {
+  return { error: "reasonRequired", ok: false };
+}
 
 const schema = z.object({
   applicationId: z.string().uuid(),
@@ -45,12 +60,24 @@ export async function changeApplicationStatus(
 
   try {
     assertPermission(ctx, "applications.manage");
-    await setApplicationStatus({
-      studyId: ctx.study.id,
-      applicationId: parsed.data.applicationId,
-      actorId: ctx.session.userId,
-      status: parsed.data.status,
-    });
+    if (isEvaluationDecisionStatus(parsed.data.status)) {
+      // "No continúa" needs its reason, which only the card's dialog asks for.
+      if (parsed.data.status === "NOT_PURSUED") return reasonNeeded();
+      assertPermission(ctx, "screening.manage");
+      await recordEvaluationDecision({
+        studyId: ctx.study.id,
+        applicationId: parsed.data.applicationId,
+        actorId: ctx.session.userId,
+        status: parsed.data.status,
+      });
+    } else {
+      await setApplicationStatus({
+        studyId: ctx.study.id,
+        applicationId: parsed.data.applicationId,
+        actorId: ctx.session.userId,
+        status: parsed.data.status,
+      });
+    }
   } catch (err) {
     if (err instanceof AuthorizationError) {
       logger.warn(
@@ -141,12 +168,24 @@ export async function moveApplicationStatus(
 
   try {
     assertPermission(ctx, "applications.manage");
-    await setApplicationStatus({
-      studyId: ctx.study.id,
-      applicationId: parsed.data.applicationId,
-      actorId: ctx.session.userId,
-      status: parsed.data.status,
-    });
+    if (isEvaluationDecisionStatus(parsed.data.status)) {
+      // "No continúa" needs its reason, which only the card's dialog asks for.
+      if (parsed.data.status === "NOT_PURSUED") return reasonNeeded();
+      assertPermission(ctx, "screening.manage");
+      await recordEvaluationDecision({
+        studyId: ctx.study.id,
+        applicationId: parsed.data.applicationId,
+        actorId: ctx.session.userId,
+        status: parsed.data.status,
+      });
+    } else {
+      await setApplicationStatus({
+        studyId: ctx.study.id,
+        applicationId: parsed.data.applicationId,
+        actorId: ctx.session.userId,
+        status: parsed.data.status,
+      });
+    }
   } catch (err) {
     if (err instanceof AuthorizationError) return { ok: false, error: "forbidden" };
     if (err instanceof InvalidTransitionError) return { ok: false, error: "invalid" };
@@ -226,4 +265,93 @@ export async function recordQualtricsIntakeAction(
   revalidatePath(`${TEAM_BASE_PATH}/participantes`);
   revalidatePath(TEAM_BASE_PATH);
   return { error: null, participantCode, ok: true };
+}
+
+// --- Evaluation (D-155, D-156) ---------------------------------------------
+
+const decisionSchema = z.object({
+  applicationId: z.string().uuid(),
+  status: z.enum(EVALUATION_DECISION_STATUSES),
+  reasonId: z.string().uuid().nullable(),
+  reasonNote: z.string().max(400).nullable(),
+});
+
+/**
+ * "Continúa" / "No continúa" from the card: the application status and the
+ * eligibility result staff picked, with the reason for a "No continúa", in one
+ * write. Nothing is sent: the email is its own button.
+ */
+export async function recordEvaluationAction(input: {
+  applicationId: string;
+  status: string;
+  reasonId?: string | null;
+  reasonNote?: string | null;
+}): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await getStudyContext();
+  if (!ctx) return { ok: false, error: "forbidden" };
+
+  const parsed = decisionSchema.safeParse({
+    applicationId: input.applicationId,
+    status: input.status,
+    reasonId: input.reasonId || null,
+    reasonNote: input.reasonNote?.trim() || null,
+  });
+  if (!parsed.success) return { ok: false, error: "invalid" };
+
+  try {
+    assertPermission(ctx, "applications.manage");
+    assertPermission(ctx, "screening.manage");
+    await recordEvaluationDecision({
+      studyId: ctx.study.id,
+      applicationId: parsed.data.applicationId,
+      actorId: ctx.session.userId,
+      status: parsed.data.status,
+      reasonId: parsed.data.reasonId,
+      reasonNote: parsed.data.reasonNote,
+    });
+  } catch (err) {
+    if (err instanceof AuthorizationError) return { ok: false, error: "forbidden" };
+    if (err instanceof ReasonError) return { ok: false, error: err.problem };
+    if (err instanceof InvalidTransitionError || err instanceof EligibilityTransitionError) {
+      return { ok: false, error: "invalid" };
+    }
+    if (err instanceof ParticipantNotFoundError) return { ok: false, error: "invalid" };
+    logger.error(
+      { event: "application.evaluation_failed", err: err instanceof Error ? err.message : String(err) },
+      "evaluation decision failed",
+    );
+    return { ok: false, error: "failed" };
+  }
+
+  revalidatePath(`${TEAM_BASE_PATH}/solicitudes`);
+  revalidatePath(`${TEAM_BASE_PATH}/participantes`);
+  return { ok: true };
+}
+
+/**
+ * Send the evaluation email for the card's outcome, because a person pressed
+ * the button (D-156). One email, to that applicant, refused if already sent.
+ */
+export async function sendEvaluationEmailAction(applicationId: string): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await getStudyContext();
+  if (!ctx) return { ok: false, error: "forbidden" };
+  if (!z.string().uuid().safeParse(applicationId).success) return { ok: false, error: "invalid" };
+
+  try {
+    assertPermission(ctx, "applications.manage");
+    // The email goes to the person's address, which is contact data.
+    assertPermission(ctx, "participants.contact.read");
+    await sendEvaluationEmail({ studyId: ctx.study.id, applicationId, actorId: ctx.session.userId });
+  } catch (err) {
+    if (err instanceof AuthorizationError) return { ok: false, error: "forbidden" };
+    if (err instanceof EvaluationEmailRefused) return { ok: false, error: err.reason };
+    logger.error(
+      { event: "application.evaluation_email_failed", err: err instanceof Error ? err.message : String(err) },
+      "evaluation email failed",
+    );
+    return { ok: false, error: "failed" };
+  }
+
+  revalidatePath(`${TEAM_BASE_PATH}/solicitudes`);
+  return { ok: true };
 }

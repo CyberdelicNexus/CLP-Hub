@@ -15,6 +15,7 @@ import {
   communicationStatusEnum,
   plannedMessageStatusEnum,
 } from "./enums";
+import type { PlanResponseStatus } from "@/domain/control-followup";
 import { cohorts } from "./cohorts";
 import { participants } from "./participants";
 import { sessionTemplates } from "./sessions";
@@ -163,6 +164,13 @@ export const cohortPlannedMessages = pgTable(
     sendAt: timestamp("send_at", { withTimezone: true }).notNull(),
     status: plannedMessageStatusEnum("status").notNull().default("PLANNED"),
     processedAt: timestamp("processed_at", { withTimezone: true }),
+    /**
+     * Whether the team follows up who answered this message (D-158): the
+     * control group's questionnaires. Turns on the per-member follow-up grid.
+     */
+    expectsResponse: boolean("expects_response").notNull().default(false),
+    /** The WhatsApp template to copy for someone who has not answered (D-158). */
+    reminderTemplateId: uuid("reminder_template_id").references(() => communicationTemplates.id),
     createdBy: uuid("created_by").references(() => users.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -174,3 +182,33 @@ export const cohortPlannedMessages = pgTable(
 );
 
 export type CohortPlannedMessage = typeof cohortPlannedMessages.$inferSelect;
+
+/**
+ * Responded / not responded, per member of a cohort and planned message
+ * (D-158). A status a person records after looking in Qualtrics, plus how many
+ * WhatsApp reminders were sent. Never the questionnaire's content.
+ */
+export const cohortPlanResponses = pgTable(
+  "cohort_plan_responses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    studyId: uuid("study_id")
+      .notNull()
+      .references(() => studies.id),
+    plannedMessageId: uuid("planned_message_id")
+      .notNull()
+      .references(() => cohortPlannedMessages.id),
+    participantId: uuid("participant_id")
+      .notNull()
+      .references(() => participants.id),
+    status: text("status").$type<PlanResponseStatus>().notNull().default("PENDING"),
+    remindersSent: integer("reminders_sent").notNull().default(0),
+    lastReminderAt: timestamp("last_reminder_at", { withTimezone: true }),
+    updatedBy: uuid("updated_by").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("cohort_plan_responses_unique").on(t.plannedMessageId, t.participantId)],
+);
+
+export type CohortPlanResponse = typeof cohortPlanResponses.$inferSelect;

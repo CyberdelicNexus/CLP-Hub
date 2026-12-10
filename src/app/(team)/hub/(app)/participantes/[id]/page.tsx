@@ -59,6 +59,7 @@ import {
   EnrollmentForm,
   ScheduleScreeningForm,
 } from "../participant-forms";
+import { ParticipantCodeEditor } from "./code-form";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("participants");
@@ -228,9 +229,28 @@ export default async function ParticipantDetailPage({
 
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <p data-numeric className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {participant.code}
-          </p>
+          <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            <ParticipantCodeEditor
+              participantId={participant.id}
+              code={participant.code}
+              canEdit={ctx.permissions.has("participants.manage")}
+              labels={{
+                edit: t("participants.code.edit"),
+                save: t("common.save"),
+                cancel: t("common.cancel"),
+                saved: t("participants.code.saved"),
+                help: t("participants.code.help"),
+                errors: {
+                  forbidden: t("common.noAccess"),
+                  invalid: t("cohorts.error.invalidCode"),
+                  invalidCode: t("cohorts.error.invalidCode"),
+                  codeTaken: t("cohorts.error.codeTaken"),
+                  notFound: t("participants.error.notFound"),
+                  failed: t("participants.error.failed"),
+                },
+              }}
+            />
+          </div>
           <h1 className="text-2xl font-semibold tracking-tight">{t("participants.detailTitle")}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">

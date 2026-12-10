@@ -5906,6 +5906,111 @@ Not done: the country is not shown on the cards themselves, only on the
 participant page and through the filter; a staff Qualtrics intake (D-031) does
 not ask it. The demo seed now gives its people a country (mostly ES).
 
+## D-155 · 2026-12-10 · The evaluation is recorded on the Solicitudes card
+
+The team now runs the evaluation in Qualtrics and comes to the Hub knowing the
+outcome. Joana's request (relayed by the founder, 2026-12-10): each application
+card offers **Incompleta, Prueba, Continúa, No continúa**, and "No continúa"
+asks for a reason from her list.
+
+- **Statuses (migration 0036).** `application_status` gains `INCOMPLETE` and
+  `TEST`, both non-terminal. "Continúa" is the existing
+  `ACCEPTED_FOR_SCREENING`, "No continúa" the existing `NOT_PURSUED`; only the
+  Spanish labels changed. "Prueba" is assumed to mean a test submission made by
+  the team (not a trial participant); it is a label and can be renamed in the
+  message files if that is wrong.
+- **One transaction.** `recordEvaluationDecision` sets the status and records
+  the eligibility result through the same path as the participants board
+  (`recordEligibilityMoveIn`): Continúa → ELIGIBLE, No continúa → INELIGIBLE with
+  the reason. Both audited. Dragging a card to Continúa goes the same way; it
+  can no longer be dropped on No continúa, because a reason is required.
+  The Evaluación page stays for now but is no longer where the decision starts.
+- **Reasons.** Configuration rows (`eligibility_reasons`), created by
+  `scripts/seed-evaluation.ts` for CLP: No reside en España (LOGISTICS);
+  No tiene una enfermedad potencialmente mortal; Problemas de salud mental
+  graves; Deterioro físico que impide la participación en el estudio;
+  Percepción de amenaza menor que 5 (DID_NOT_MEET_CRITERIA); Otros (OTHER, with
+  the new `requires_note`, so the note says which). Other active INELIGIBLE
+  reasons are retired, not deleted.
+- **Researcher decision on clinical wording.** Several reasons name the
+  criterion, which `research-data-boundaries.md` normally avoids (D-030). The
+  founder chose to store them exactly as Joana listed them. Recorded here as the
+  researcher's decision; whether it fits the data-protection approval is an open
+  question below. No score or answer is stored.
+
+## D-156 · 2026-12-10 · Evaluation emails are sent by a person pressing a button
+
+The founder: "do not send anything yet, make a button for the human to send".
+Recording Continúa or No continúa sends nothing. The card then shows
+"Enviar correo", which previews the rendered email (subject and body, name
+filled in) and sends only on "Enviar". After sending it shows the date.
+
+- Through `deliverAutomaticEmail` (the single path to an inbox), which now takes
+  an optional `sentBy`: the `communications` row names the person and the audit
+  row is `communication.sent_by_staff` with a STAFF actor. One send per
+  application and template (idempotency key). Refused, with a reason shown, if
+  the decision is not recorded, no template is configured, the template uses
+  more than nombre/codigo/cohorte, no address is on file, or mail is not set up.
+- **Which template** is study configuration: `studies.evaluation_continue_template_id`
+  and `evaluation_decline_template_id`, chosen in Configuración → "Correos de la
+  evaluación" (audited `study.evaluation_templates_changed`). Nothing in code
+  knows m01/m02 (rule 6).
+- **Wording** is Joana's, exactly (founder's choice: no newsletter, meditation or
+  app mention in the decline email): m01 "Clear Light: ¡ya formas parte del
+  estudio!", m02 "Clear Light: respuesta a tu solicitud". Written into the
+  templates by `scripts/seed-evaluation.ts`. This supersedes the m01 swap of the
+  session revision (its test is skipped with a pointer here).
+- Needs `applications.manage` and `participants.contact.read`.
+
+## D-157 · 2026-12-10 · Participant codes come from the arm letter and the cohort number
+
+The team: Cohorte 1 intervención P011, P021, P031…; control C011, C021…
+(letter + participant number + cohort number). Founder's answers: the code
+**replaces** the participant's main code; the participant number is two digits,
+restarting in each cohort, followed by the cohort number as it is (cohort 10 →
+P0110).
+
+- `study_arms.participant_code_prefix` (one capital letter) and `cohorts.number`
+  (unique per arm) are set in the UI (Configuración, cohort edit form). Neither
+  is hardcoded.
+- Adding someone to a cohort, or moving them, gives them the next free number in
+  that cohort (`assignCohortCodeIn`), if the cohort has a number and its arm a
+  letter; otherwise the code is left alone. The code can also be typed by hand
+  on the participant's page (`setParticipantCode`). Both audited as
+  `participant.code_changed` with the old and new codes, which is where the code
+  used in the Qualtrics link remains traceable.
+- The format constraint now also accepts `[A-Z][0-9]{3,8}` next to the old
+  `P-…` codes. Numbers are not reused after someone leaves; 99 per cohort.
+
+## D-158 · 2026-12-10 · A control cohort's emails start with a button, and replies are tracked
+
+The control group has no sessions, only three questionnaire touch points
+(m04–m06 on the cohort's dated plan, D-136). Founder: after creating the control
+cohort and adding people, a button activates the automated emails; WhatsApp
+reminders for those who do not answer; a responded / not responded measure.
+
+- **Activation.** `cohorts.plan_activated_at`; the processor ignores plans of
+  cohorts not activated. "Activar envíos automáticos" in the cohort runs the due
+  entries at once; "Desactivar" stops them. Audited. Cohorts with entries
+  already processed were marked activated by the migration, so nothing that
+  worked stops.
+- **Follow-up.** A plan entry can expect a response and name a reminder
+  template. `cohort_plan_responses` holds one row per member and entry:
+  pendiente / respondido / no responde, reminders sent and when. The grid in the
+  cohort shows the counts as progress, the reminder text to copy (name filled
+  in), and a button that records the reminder (`recordSend`). A person marks who
+  answered; nothing reads Qualtrics.
+- **Reminder texts** m26/m27 (control group, WhatsApp) are drafts written by
+  `scripts/seed-evaluation.ts` for the team to review.
+- **The questionnaire emails still contain `{{enlace}}`**, so they stay "copy and
+  send by hand" until the Qualtrics links are written into m04–m06. Activation
+  only affects emails that can be sent automatically.
+
+**Deployment order.** Run migration 0036 before deploying (the pages select the
+new columns). Then `npx tsx --conditions=react-server scripts/seed-evaluation.ts
+--actor=<email> --dry-run`, then without `--dry-run`. Then set the arm letters
+(P, C) and the cohort numbers in the Hub.
+
 ## Open questions for researchers
 
 - D-136: Joana suggested moving the control group's emails (welcome, Qualtrics,
@@ -6654,3 +6759,11 @@ POST date).
   OpenStreetMap with the viewer's IP and the area viewed, and a location search
   sends it the typed text, which can be a home address. Is that acceptable to the
   institution, and should the participant information mention it?
+- D-155: some "No continúa" reasons name a clinical criterion (salud mental
+  grave, enfermedad potencialmente mortal, percepción de amenaza). Stored as the
+  researcher listed them. Is that acceptable under the study's data-protection
+  approval, or should the Hub keep only "no cumple criterios" and leave which
+  criterion in Qualtrics?
+- D-155: is "Prueba" a test submission by the team (assumed), or something else?
+- D-158: are the Qualtrics links the same for every control participant, so they
+  can be written into m04–m06 and the emails can send automatically?

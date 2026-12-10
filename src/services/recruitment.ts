@@ -2,12 +2,14 @@ import "server-only";
 import { and, asc, count, desc, eq, gt, inArray, isNull, like, sql } from "drizzle-orm";
 import { recordAuditEvent } from "@/audit/record";
 import { recordStudyEvent } from "./automation";
-import { ensureDigitalConsent, residenceCondition } from "./participant-ops";
+import { ensureDigitalConsent, recordEligibilityMoveIn, residenceCondition } from "./participant-ops";
 import { getDb, type DbExecutor } from "@/db/client";
 import {
   applicationAnswers,
   applicationQuestions,
   applications,
+  communications,
+  eligibilityReasons,
   participantContacts,
   participants,
   screenings,
@@ -30,6 +32,7 @@ import {
   recruitmentStatusForApplication,
   withCollisionSuffix,
   type ApplicationStatus,
+  type EvaluationDecisionStatus,
 } from "@/domain/recruitment";
 
 /**
@@ -156,7 +159,17 @@ export interface ApplicationCardRow extends ApplicationListRow {
     status: ScreeningStatus;
     scheduledAt: Date | null;
     result: EligibilityStatus | null;
+    /** The recorded reason's label, for a "No continúa" (D-155). */
+    reasonLabel: string | null;
+    reasonNote: string | null;
   } | null;
+  /** Whether an email address is on file; same gate as the other contact fields. */
+  hasEmail: boolean;
+  /**
+   * When the evaluation email configured for this card's outcome was sent
+   * (D-156), or null. Read from `communications`, the log of what went out.
+   */
+  evaluationEmailSentAt: Date | null;
 }
 
 /**
@@ -216,8 +229,11 @@ export async function listApplicationCards(
           status: screenings.status,
           scheduledAt: screenings.scheduledAt,
           result: screenings.result,
+          reasonLabel: eligibilityReasons.labelEs,
+          reasonNote: screenings.reasonNote,
         })
         .from(screenings)
+        .leftJoin(eligibilityReasons, eq(eligibilityReasons.id, screenings.reasonId))
         .where(and(eq(screenings.studyId, studyId), inArray(screenings.participantId, ids)))
         .orderBy(desc(screenings.createdAt))
     : [];
@@ -225,11 +241,55 @@ export async function listApplicationCards(
   const latest = new Map<string, ApplicationCardRow["screening"]>();
   for (const s of screeningRows) {
     if (!latest.has(s.participantId)) {
-      latest.set(s.participantId, { id: s.id, status: s.status, scheduledAt: s.scheduledAt, result: s.result });
+      latest.set(s.participantId, {
+        id: s.id,
+        status: s.status,
+        scheduledAt: s.scheduledAt,
+        result: s.result,
+        reasonLabel: s.reasonLabel ?? null,
+        reasonNote: s.reasonNote ?? null,
+      });
     }
   }
 
-  return rows.map((r) => ({ ...r, screening: latest.get(r.participantId) ?? null })) as ApplicationCardRow[];
+  // Evaluation emails already sent (D-156): one lookup for the whole page.
+  const [study] = await db
+    .select({
+      continueId: studies.evaluationContinueTemplateId,
+      declineId: studies.evaluationDeclineTemplateId,
+    })
+    .from(studies)
+    .where(eq(studies.id, studyId))
+    .limit(1);
+  const templateIds = [study?.continueId, study?.declineId].filter((v): v is string => Boolean(v));
+  const sent = new Map<string, Date>();
+  if (ids.length && templateIds.length) {
+    const sentRows = await db
+      .select({ participantId: communications.participantId, templateId: communications.templateId, at: communications.sentAt })
+      .from(communications)
+      .where(
+        and(
+          eq(communications.studyId, studyId),
+          eq(communications.status, "SENT"),
+          inArray(communications.participantId, ids),
+          inArray(communications.templateId, templateIds),
+        ),
+      );
+    for (const r of sentRows) {
+      if (r.participantId && r.templateId) sent.set(`${r.participantId}:${r.templateId}`, r.at);
+    }
+  }
+
+  return rows.map((r) => {
+    const templateId =
+      r.status === "ACCEPTED_FOR_SCREENING" ? study?.continueId : r.status === "NOT_PURSUED" ? study?.declineId : null;
+    return {
+      ...r,
+      screening: latest.get(r.participantId) ?? null,
+      hasEmail: Boolean(r.email),
+      evaluationEmailSentAt: templateId ? (sent.get(`${r.participantId}:${templateId}`) ?? null) : null,
+    };
+  }) as ApplicationCardRow[];
 }
 
 export async function countApplicationsByStatus(
@@ -809,9 +869,15 @@ export async function setApplicationStatus(params: {
    */
   correction?: boolean;
 }): Promise<void> {
-  const { studyId, applicationId, actorId, status, correction = false } = params;
+  await getDb().transaction((tx) => setApplicationStatusIn(tx, params));
+}
 
-  await getDb().transaction(async (tx) => {
+async function setApplicationStatusIn(
+  tx: DbExecutor,
+  params: { studyId: string; applicationId: string; actorId: string; status: ApplicationStatus; correction?: boolean },
+): Promise<{ participantId: string; participantCode: string }> {
+  const { studyId, applicationId, actorId, status, correction = false } = params;
+  {
     const [current] = await tx
       .select({
         id: applications.id,
@@ -827,7 +893,9 @@ export async function setApplicationStatus(params: {
       .limit(1);
 
     if (!current) throw new Error(`Application ${applicationId} not found in study ${studyId}`);
-    if (current.status === status) return;
+    if (current.status === status) {
+      return { participantId: current.participantId, participantCode: current.participantCode };
+    }
     if (!correction && !canTransitionApplication(current.status, status)) {
       throw new InvalidTransitionError(current.status, status);
     }
@@ -875,6 +943,56 @@ export async function setApplicationStatus(params: {
         metadata: { via: "application", applicationId },
       });
     }
+    return { participantId: current.participantId, participantCode: current.participantCode };
+  }
+}
+
+/**
+ * The team's evaluation outcome, recorded from the application card (D-155).
+ *
+ * The evaluation happens in Qualtrics; staff come to the card already knowing
+ * whether the person continues. One transaction:
+ *
+ *   - the application moves to "Continúa" (ACCEPTED_FOR_SCREENING) or
+ *     "No continúa" (NOT_PURSUED), audited like any triage move;
+ *   - the eligibility result staff chose is recorded through the screening
+ *     write (`recordEligibilityMoveIn`): ELIGIBLE, or INELIGIBLE with the
+ *     reason, which is required, and its one-line note ("Otros, ¿cuál?").
+ *
+ * Nothing is decided here (rule 3): the outcome and the reason are what the
+ * person picked. No email is sent: that is a separate button (D-156).
+ */
+export async function recordEvaluationDecision(params: {
+  studyId: string;
+  applicationId: string;
+  actorId: string;
+  status: EvaluationDecisionStatus;
+  reasonId?: string | null;
+  reasonNote?: string | null;
+}): Promise<void> {
+  const { studyId, applicationId, actorId, status } = params;
+  const result = status === "ACCEPTED_FOR_SCREENING" ? "ELIGIBLE" : "INELIGIBLE";
+
+  await getDb().transaction(async (tx) => {
+    const { participantId } = await setApplicationStatusIn(tx, { studyId, applicationId, actorId, status });
+
+    const [participant] = await tx
+      .select({ eligibilityStatus: participants.eligibilityStatus })
+      .from(participants)
+      .where(eq(participants.id, participantId))
+      .limit(1);
+    // Already recorded (for example on the participant page): nothing to add.
+    if (participant?.eligibilityStatus === result) return;
+
+    await recordEligibilityMoveIn(tx, {
+      studyId,
+      participantId,
+      actorId,
+      result,
+      reasonId: result === "INELIGIBLE" ? params.reasonId : null,
+      reasonNote: result === "INELIGIBLE" ? params.reasonNote : null,
+      via: "application_card",
+    });
   });
 }
 

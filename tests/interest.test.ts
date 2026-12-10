@@ -94,8 +94,9 @@ describe("the participant code built from initials (D-087)", () => {
   it("keeps the migration and the domain pattern in step", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
-    const sql = readFileSync(join(process.cwd(), "supabase/migrations/0022_participant_code_initials.sql"), "utf8");
-    expect(sql).toContain(`'^P-([0-9]{6,}|[A-Z]{2}[0-9]{4}(-[0-9]+)?)$'`);
-    expect(PARTICIPANT_CODE_PATTERN.source).toBe("^P-([0-9]{6,}|[A-Z]{2}[0-9]{4}(-[0-9]+)?)$");
+    // Migration 0036 (D-157) widened 0022's check to add the cohort codes.
+    const sql = readFileSync(join(process.cwd(), "supabase/migrations/0036_evaluation_codes_control.sql"), "utf8");
+    expect(sql).toContain(`'^(P-([0-9]{6,}|[A-Z]{2}[0-9]{4}(-[0-9]+)?)|[A-Z][0-9]{3,8})$'`);
+    expect(PARTICIPANT_CODE_PATTERN.source).toBe("^(P-([0-9]{6,}|[A-Z]{2}[0-9]{4}(-[0-9]+)?)|[A-Z][0-9]{3,8})$");
   });
 });

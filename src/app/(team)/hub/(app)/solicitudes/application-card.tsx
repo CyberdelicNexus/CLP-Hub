@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
-import { CalendarClock, ClipboardCheck, Mail, Phone } from "lucide-react";
+import { CalendarClock, CheckCircle2, ClipboardCheck, Mail, MailCheck, Phone, Send } from "lucide-react";
 import { toast } from "sonner";
 import { APPLICATION_TONES, ApplicationStatusBadge } from "@/components/team/application-status-badge";
 import { Button } from "@/components/ui/button";
@@ -10,18 +10,24 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from "@/components/ui/input";
 import {
   APPLICATION_STATUS_TRANSITIONS,
+  CARD_APPLICATION_STATUSES,
   type ApplicationStatus,
 } from "@/domain/recruitment";
 import { TEAM_BASE_PATH } from "@/domain/navigation";
 import { cn } from "@/lib/utils";
 import type { ApplicationCardRow } from "@/services/recruitment";
-import { scheduleScreeningAction, type OpState } from "../participantes/actions";
 import {
   CloseScreeningForm,
   CompleteScreeningForm,
   type ReasonOption,
 } from "../participantes/participant-forms";
-import { moveApplicationStatus } from "./actions";
+import { moveApplicationStatus, recordEvaluationAction, sendEvaluationEmailAction } from "./actions";
+
+/** One evaluation email, as configured, for the preview (D-156). */
+export interface EvaluationEmailPreview {
+  subject: string;
+  body: string;
+}
 
 /** Everything the card says, resolved on the server so this stays message-free. */
 export interface ApplicationCardLabels {
@@ -30,8 +36,32 @@ export interface ApplicationCardLabels {
   eligibilityLabels: Record<string, string>;
   statusLabel: string;
   noTransitions: string;
-  screeningWhen: string;
-  schedule: string;
+  /** D-155: the "No continúa" dialog. */
+  decline: {
+    title: string;
+    boundary: string;
+    reason: string;
+    other: string;
+    otherPlaceholder: string;
+    confirm: string;
+    cancel: string;
+    noReasons: string;
+  };
+  recorded: string;
+  reasonShown: string;
+  /** D-156: the email button. */
+  email: {
+    sendContinue: string;
+    sendDecline: string;
+    previewTitle: string;
+    previewHelp: string;
+    send: string;
+    sent: string;
+    sentOn: string;
+    noEmail: string;
+    notConfigured: string;
+    errors: Record<string, string>;
+  };
   screeningOn: string;
   screeningResult: string;
   recordResult: string;
@@ -94,6 +124,8 @@ export function ApplicationCard({
   reasons,
   labels,
   timeZone,
+  emails,
+  canSendEmail,
   compact = false,
 }: {
   row: ApplicationCardRow;
@@ -103,12 +135,15 @@ export function ApplicationCard({
   reasons: ReasonOption[];
   labels: ApplicationCardLabels;
   timeZone: string;
+  emails: { continue: EvaluationEmailPreview | null; decline: EvaluationEmailPreview | null };
+  canSendEmail: boolean;
   /** Kanban: the column already says the status, so no dropdown. */
   compact?: boolean;
 }) {
   const screening = row.screening;
   const scheduled = screening?.status === "SCHEDULED" ? screening : null;
-  const inScreening = row.status === "ACCEPTED_FOR_SCREENING";
+  const decided = row.status === "ACCEPTED_FOR_SCREENING" || row.status === "NOT_PURSUED";
+  const email = row.status === "ACCEPTED_FOR_SCREENING" ? emails.continue : row.status === "NOT_PURSUED" ? emails.decline : null;
   const glowColor = applicationGlowColor(row.status);
 
   return (
@@ -193,6 +228,14 @@ export function ApplicationCard({
         </p>
       ) : null}
 
+      {row.status === "NOT_PURSUED" && screening?.reasonLabel ? (
+        <p className="rounded-lg bg-muted/60 px-2.5 py-1.5 text-xs">
+          <span className="text-muted-foreground">{labels.reasonShown} </span>
+          <span className="font-medium">{screening.reasonLabel}</span>
+          {screening.reasonNote ? <span className="text-muted-foreground"> · {screening.reasonNote}</span> : null}
+        </p>
+      ) : null}
+
       {/* Controls sit above the stretched link, and keep pointer and key
           presses to themselves so a kanban card does not start a drag. */}
       <div
@@ -200,12 +243,28 @@ export function ApplicationCard({
         onPointerDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
       >
-        {!compact && canManageApplication ? (
-          <StatusSelect applicationId={row.id} status={row.status} labels={labels} />
+        {canManageApplication ? (
+          <EvaluationSelect
+            applicationId={row.id}
+            code={row.participantCode}
+            status={row.status}
+            labels={labels}
+            reasons={reasons}
+            canRecordResult={canManageScreening}
+          />
         ) : null}
 
-        {inScreening && canManageScreening && !scheduled ? (
-          <ScheduleInline participantId={row.participantId} labels={labels} />
+        {decided && canSendEmail ? (
+          <EvaluationEmailButton
+            applicationId={row.id}
+            kind={row.status === "ACCEPTED_FOR_SCREENING" ? "continue" : "decline"}
+            preview={email}
+            firstName={firstNameOf(row.fullName)}
+            sentAt={row.evaluationEmailSentAt}
+            hasEmail={row.hasEmail}
+            labels={labels}
+            timeZone={timeZone}
+          />
         ) : null}
 
         {scheduled && canManageScreening ? (
@@ -249,77 +308,269 @@ export function ApplicationCard({
   );
 }
 
-/** The status as a dropdown of the moves the domain allows from here. */
-function StatusSelect({
+/**
+ * The team's four options (D-155): Incompleta, Prueba, Continúa, No continúa,
+ * as far as the domain allows from the current status. "Continúa" records the
+ * application and the ELIGIBLE result in one write; "No continúa" first opens
+ * the reason dialog. Neither sends anything (D-156).
+ */
+function EvaluationSelect({
   applicationId,
+  code,
   status,
   labels,
+  reasons,
+  canRecordResult,
 }: {
   applicationId: string;
+  code: string;
   status: ApplicationStatus;
   labels: ApplicationCardLabels;
+  reasons: ReasonOption[];
+  canRecordResult: boolean;
 }) {
   const [pending, startTransition] = useTransition();
-  const next = APPLICATION_STATUS_TRANSITIONS[status];
+  const [declineOpen, setDeclineOpen] = useState(false);
+  const allowed = APPLICATION_STATUS_TRANSITIONS[status];
+  const next = CARD_APPLICATION_STATUSES.filter(
+    (s) => allowed.includes(s) && (canRecordResult || (s !== "ACCEPTED_FOR_SCREENING" && s !== "NOT_PURSUED")),
+  );
   if (next.length === 0) {
     return <p className="text-xs text-muted-foreground">{labels.noTransitions}</p>;
   }
+
+  const report = (result: { ok: boolean; error?: string }) => {
+    if (result.ok) toast.success(labels.recorded);
+    else toast.error((result.error && (labels.statusErrors[result.error] ?? labels.screeningErrors[result.error])) || labels.statusErrors.failed);
+  };
+
   return (
-    <select
-      aria-label={labels.statusLabel}
-      value={status}
-      disabled={pending}
-      onChange={(e) => {
-        const to = e.target.value;
-        startTransition(async () => {
-          const result = await moveApplicationStatus(applicationId, to);
-          if (!result.ok) {
-            toast.error((result.error && labels.statusErrors[result.error]) || labels.statusErrors.failed);
+    <>
+      <select
+        aria-label={labels.statusLabel}
+        value={status}
+        disabled={pending}
+        onChange={(e) => {
+          const to = e.target.value;
+          if (to === "NOT_PURSUED") {
+            setDeclineOpen(true);
+            return;
           }
-        });
-      }}
-      className="h-8 w-full rounded-lg border border-input bg-card px-2 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
-    >
-      <option value={status}>{labels.statusLabels[status]}</option>
-      {next.map((s) => (
-        <option key={s} value={s}>
-          {labels.statusLabels[s]}
-        </option>
-      ))}
-    </select>
+          startTransition(async () => {
+            report(
+              to === "ACCEPTED_FOR_SCREENING"
+                ? await recordEvaluationAction({ applicationId, status: to })
+                : await moveApplicationStatus(applicationId, to),
+            );
+          });
+        }}
+        className="h-8 w-full rounded-lg border border-input bg-card px-2 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
+      >
+        <option value={status}>{labels.statusLabels[status]}</option>
+        {next.map((s) => (
+          <option key={s} value={s}>
+            {labels.statusLabels[s]}
+          </option>
+        ))}
+      </select>
+      <DeclineDialog
+        open={declineOpen}
+        onOpenChange={setDeclineOpen}
+        applicationId={applicationId}
+        code={code}
+        reasons={reasons.filter((r) => r.appliesTo.includes("INELIGIBLE"))}
+        labels={labels}
+        onDone={(result) => {
+          report(result);
+          if (result.ok) setDeclineOpen(false);
+        }}
+      />
+    </>
   );
 }
 
-const scheduleInitial: OpState = { error: null };
+/** "No continúa": pick the reason; "Otros" asks which (D-155). */
+function DeclineDialog({
+  open,
+  onOpenChange,
+  applicationId,
+  code,
+  reasons,
+  labels,
+  onDone,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  applicationId: string;
+  code: string;
+  reasons: ReasonOption[];
+  labels: ApplicationCardLabels;
+  onDone: (result: { ok: boolean; error?: string }) => void;
+}) {
+  const [reasonId, setReasonId] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [pending, startTransition] = useTransition();
+  const chosen = reasons.find((r) => r.id === reasonId);
 
-/** Book the screening from the card, once the application passes to screening. */
-function ScheduleInline({ participantId, labels }: { participantId: string; labels: ApplicationCardLabels }) {
-  const [state, action, pending] = useActionState(scheduleScreeningAction, scheduleInitial);
   return (
-    <form action={action} className="space-y-1.5">
-      <input type="hidden" name="participantId" value={participantId} />
-      <label className="block text-[0.7rem] font-medium text-muted-foreground" htmlFor={`when-${participantId}`}>
-        {labels.screeningWhen}
-      </label>
-      <div className="flex gap-1.5">
-        <Input
-          id={`when-${participantId}`}
-          name="scheduledAt"
-          type="datetime-local"
-          required
-          className="h-8 min-w-0 flex-1 text-xs"
-        />
-        <Button type="submit" size="sm" className="h-8 rounded-lg" disabled={pending}>
-          {pending ? labels.submitting : labels.schedule}
-        </Button>
-      </div>
-      {state.error ? (
-        <p role="alert" className="text-xs text-destructive">
-          {labels.screeningErrors[state.error] ?? state.error}
-        </p>
-      ) : null}
-    </form>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{labels.decline.title.replace("{code}", code)}</DialogTitle>
+        </DialogHeader>
+        <p className="text-xs leading-relaxed text-muted-foreground">{labels.decline.boundary}</p>
+        {reasons.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{labels.decline.noReasons}</p>
+        ) : (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!reasonId) return;
+              startTransition(async () => {
+                onDone(
+                  await recordEvaluationAction({
+                    applicationId,
+                    status: "NOT_PURSUED",
+                    reasonId,
+                    reasonNote: note,
+                  }),
+                );
+              });
+            }}
+          >
+            <fieldset className="space-y-1.5">
+              <legend className="mb-1 text-xs font-medium">{labels.decline.reason}</legend>
+              {reasons.map((r) => (
+                <label
+                  key={r.id}
+                  className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted/60"
+                >
+                  <input
+                    type="radio"
+                    name={`reason-${applicationId}`}
+                    value={r.id}
+                    checked={reasonId === r.id}
+                    onChange={() => setReasonId(r.id)}
+                    className="mt-0.5"
+                  />
+                  <span>{r.label}</span>
+                </label>
+              ))}
+            </fieldset>
+            {chosen?.requiresNote ? (
+              <div className="space-y-1">
+                <label htmlFor={`note-${applicationId}`} className="text-xs font-medium">
+                  {labels.decline.other}
+                </label>
+                <Input
+                  id={`note-${applicationId}`}
+                  value={note}
+                  maxLength={280}
+                  required
+                  onChange={(e) => setNote(e.target.value.replace(/[\r\n]/g, " "))}
+                  placeholder={labels.decline.otherPlaceholder}
+                />
+              </div>
+            ) : null}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+                {labels.decline.cancel}
+              </Button>
+              <Button type="submit" size="sm" disabled={pending || !reasonId}>
+                {pending ? labels.submitting : labels.decline.confirm}
+              </Button>
+            </div>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
   );
+}
+
+/**
+ * The evaluation email (D-156). Nothing is sent until someone opens the
+ * preview and presses "Enviar". Once sent, the card says when.
+ */
+function EvaluationEmailButton({
+  applicationId,
+  kind,
+  preview,
+  firstName,
+  sentAt,
+  hasEmail,
+  labels,
+  timeZone,
+}: {
+  applicationId: string;
+  kind: "continue" | "decline";
+  preview: EvaluationEmailPreview | null;
+  firstName: string | null;
+  sentAt: Date | null;
+  hasEmail: boolean;
+  labels: ApplicationCardLabels;
+  timeZone: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  if (sentAt) {
+    return (
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <MailCheck className="size-3.5" aria-hidden />
+        <span data-numeric>{labels.email.sentOn.replace("{date}", formatDate(sentAt, timeZone, true))}</span>
+      </p>
+    );
+  }
+  if (!preview) return <p className="text-xs text-muted-foreground">{labels.email.notConfigured}</p>;
+  if (!hasEmail) return <p className="text-xs text-muted-foreground">{labels.email.noEmail}</p>;
+
+  const body = firstName ? preview.body.replaceAll("{{nombre}}", firstName) : preview.body;
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button size="sm" variant="outline" className="w-full gap-1.5 rounded-lg" />}>
+        <Send className="size-3.5" aria-hidden />
+        {kind === "continue" ? labels.email.sendContinue : labels.email.sendDecline}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{labels.email.previewTitle}</DialogTitle>
+        </DialogHeader>
+        <p className="text-xs text-muted-foreground">{labels.email.previewHelp}</p>
+        <div className="max-h-[50vh] space-y-2 overflow-y-auto rounded-xl bg-muted/50 p-3">
+          <p className="text-sm font-semibold">{preview.subject}</p>
+          <p className="text-sm whitespace-pre-line">{body}</p>
+        </div>
+        <div className="flex justify-end">
+          <Button
+            size="sm"
+            className="gap-1.5"
+            disabled={pending}
+            onClick={() =>
+              startTransition(async () => {
+                const result = await sendEvaluationEmailAction(applicationId);
+                if (result.ok) {
+                  toast.success(labels.email.sent);
+                  setOpen(false);
+                } else {
+                  toast.error(labels.email.errors[result.error ?? "failed"] ?? labels.email.errors.failed);
+                }
+              })
+            }
+          >
+            <CheckCircle2 className="size-3.5" aria-hidden />
+            {pending ? labels.submitting : labels.email.send}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The first word of the name, as `{{nombre}}` reads it, for the preview only. */
+function firstNameOf(fullName: string | null): string | null {
+  return fullName?.trim().split(/\s+/)[0] || null;
 }
 
 function formatDate(value: Date, timeZone: string, withTime: boolean): string {

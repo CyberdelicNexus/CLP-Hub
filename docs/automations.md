@@ -61,6 +61,12 @@ A control cohort can also carry its messages directly, each with a date set by s
 - Anything else (WhatsApp, a group message, an email with `{{enlace}}` or `{{instrucciones}}` still in it) is never touched by the processor. It is shown as "Copiar y enviar a mano" with the text to copy. The template is re-checked when due, so editing a link into it is what makes it send.
 - Nothing is retried. A partial or failed send marks the entry `PARTIAL`/`FAILED` and raises `EMAIL_NOT_SENT` on the cohort, naming codes only. With no sender configured nothing is claimed and the entry waits.
 - Managing the plan needs `communications.manage`.
+- **Activation (D-158).** The processor only reads entries of a cohort whose `plan_activated_at` is set. Staff add the members, then press "Activar envíos automáticos" in the cohort's plan; activation runs the due entries straight away (`after()`), deactivation stops further sends. Both are audited (`cohort_plan.activated` / `deactivated`). Cohorts that had already sent something when migration 0036 ran were marked activated.
+- **Follow-up (D-158).** An entry can be marked "espera respuesta" (a questionnaire) with an optional reminder template (PARTICIPANT audience, usually WhatsApp). The cohort shows a grid per member: pendiente / respondido / no responde, the reminder text to copy with that person's name filled in, and "Recordatorio enviado", which records the send (`recordSend`) and counts it. Nothing reads Qualtrics: a person marks who responded.
+
+## Evaluation emails (D-156)
+
+The "Continúa" and "No continúa" emails are **never automatic**. Recording the outcome on a Solicitudes card sends nothing; the card then shows "Enviar correo", which opens the rendered email and sends only when the person presses "Enviar". Both go through `deliverAutomaticEmail` (with `sentBy`, so the audit row is `communication.sent_by_staff` with a STAFF actor), once per application and template (idempotency key `evaluation-<application>-<template>`). Which template each uses is study configuration (Configuración → "Correos de la evaluación"), CLP's are `m01` and `m02`. Sending needs `applications.manage` and `participants.contact.read`.
 
 ## What a rule may test
 

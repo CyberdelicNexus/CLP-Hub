@@ -10,15 +10,20 @@ import {
 import { moveApplicationStatus } from "./actions";
 import type { ApplicationCardRow } from "@/services/recruitment";
 import type { ReasonOption } from "../participantes/participant-forms";
-import { ApplicationCard, applicationGlowColor, type ApplicationCardLabels } from "./application-card";
+import {
+  ApplicationCard,
+  applicationGlowColor,
+  type ApplicationCardLabels,
+  type EvaluationEmailPreview,
+} from "./application-card";
 
 /**
  * Kanban view of the applications list — the same rows the table shows, one
  * column per `ApplicationStatus`, dragged between them via `moveApplicationStatus`
  * (the same service call and audit row the detail page's triage buttons use).
- * Each card is the gallery's card in compact form (2026-10-28): no status
- * dropdown, since dragging does that here, but the screening date and result
- * are still handled on it.
+ * Each card is the gallery's card in compact form (2026-10-28). It keeps the
+ * evaluation dropdown (D-155): "No continúa" needs a reason, so it is chosen
+ * there rather than by dropping a card on that column.
  */
 export function ApplicationsKanban({
   rows,
@@ -30,6 +35,8 @@ export function ApplicationsKanban({
   canManageScreening,
   reasons,
   cardLabels,
+  emails,
+  canSendEmail,
 }: {
   rows: ApplicationCardRow[];
   includeContact: boolean;
@@ -40,6 +47,8 @@ export function ApplicationsKanban({
   canManageScreening: boolean;
   reasons: ReasonOption[];
   cardLabels: ApplicationCardLabels;
+  emails: { continue: EvaluationEmailPreview | null; decline: EvaluationEmailPreview | null };
+  canSendEmail: boolean;
 }) {
   const columns: KanbanColumnDef[] = APPLICATION_STATUSES.map((s) => ({
     id: s,
@@ -56,8 +65,10 @@ export function ApplicationsKanban({
       getColumnId={(row) => row.status}
       // Edge glow in the card's status colour (2026-11-09).
       getGlowColor={(row) => applicationGlowColor(row.status)}
+      // "No continúa" needs a reason, so it is chosen on the card's dropdown,
+      // which opens the reason dialog, never by dropping a card (D-155).
       isValidTarget={(row, toColumnId) =>
-        canTransitionApplication(row.status, toColumnId as ApplicationStatus)
+        toColumnId !== "NOT_PURSUED" && canTransitionApplication(row.status, toColumnId as ApplicationStatus)
       }
       onMove={async (id, toColumnId) => {
         const result = await moveApplicationStatus(id, toColumnId);
@@ -76,6 +87,8 @@ export function ApplicationsKanban({
           reasons={reasons}
           labels={cardLabels}
           timeZone={timeZone}
+          emails={emails}
+          canSendEmail={canSendEmail}
           compact
         />
       )}

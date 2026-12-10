@@ -43,6 +43,12 @@ export const studyArms = pgTable(
      * so a gap is visible. It never blocks anything on it (non-negotiable 3).
      */
     requiresPhysicalConsent: boolean("requires_physical_consent").notNull().default(false),
+    /**
+     * The letter this arm's cohort codes start with (D-157): "P" for the
+     * programme, "C" for control. Configuration; null means members of this
+     * arm's cohorts keep the code they have.
+     */
+    participantCodePrefix: text("participant_code_prefix"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -116,6 +122,17 @@ export const cohorts = pgTable(
      * in SQL.
      */
     pairedCohortId: uuid("paired_cohort_id"),
+    /**
+     * The cohort's number within its arm (D-157), the last part of a member's
+     * code: "P021" is participant 02 of cohort 1. Null: no automatic codes.
+     */
+    number: integer("number"),
+    /**
+     * When someone pressed "Activar correos automáticos" (D-158). Until then
+     * the processor sends none of this cohort's planned emails.
+     */
+    planActivatedAt: timestamp("plan_activated_at", { withTimezone: true }),
+    planActivatedBy: uuid("plan_activated_by").references(() => users.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

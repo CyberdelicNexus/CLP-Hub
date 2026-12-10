@@ -42,6 +42,12 @@ import {
 } from "@/domain/cohort";
 import { canTransitionEnrollment, type EnrollmentStatus } from "@/domain/participant-state";
 import { manualEntryProvider } from "@/domain/randomization";
+import {
+  cohortMemberNumber,
+  formatCohortParticipantCode,
+  isValidParticipantCode,
+  nextCohortMemberNumber,
+} from "@/domain/recruitment";
 
 /**
  * Cohorts, membership and recorded allocations (Phase 3a).
@@ -102,7 +108,17 @@ export class ConflictError extends Error {
     /** `deleteCohort` was called with an empty or missing reason. */
     | "deleteReasonRequired"
     /** The cohort to pair with already has a pair, or pairing would make a chain (D-116). */
-    | "pairUnavailable";
+    | "pairUnavailable"
+    /** D-157: another cohort of the same arm already has this number. */
+    | "duplicateNumber"
+    /** D-157: a typed code does not have an accepted shape. */
+    | "invalidCode"
+    /** D-157: another participant already has this code. */
+    | "codeTaken"
+    /** D-157: an arm's letter must be one capital letter. */
+    | "invalidPrefix"
+    /** D-157: the cohort already used member numbers 01 to 99. */
+    | "cohortCodesExhausted";
   constructor(reason: ConflictError["reason"]) {
     super(reason);
     this.name = "ConflictError";
@@ -618,6 +634,8 @@ export async function updateCohort(params: {
   maxSize?: number | null;
   /** The cohort whose calendar this one follows (D-116). Null unpairs. */
   pairedCohortId?: string | null;
+  /** The cohort's number within its arm, for member codes (D-157). */
+  number?: number | null;
 }): Promise<void> {
   const { studyId, cohortId, actorId } = params;
 
@@ -649,7 +667,23 @@ export async function updateCohort(params: {
       maxSize: params.maxSize !== undefined ? params.maxSize : current.maxSize,
       pairedCohortId:
         params.pairedCohortId !== undefined ? params.pairedCohortId || null : current.pairedCohortId,
+      number: params.number !== undefined ? params.number : current.number,
     } satisfies Partial<Cohort>;
+
+    if (patch.number !== null && (patch.number !== current.number || patch.armId !== current.armId)) {
+      const [taken] = await tx
+        .select({ id: cohorts.id })
+        .from(cohorts)
+        .where(
+          and(
+            eq(cohorts.studyId, studyId),
+            eq(cohorts.number, patch.number),
+            patch.armId ? eq(cohorts.armId, patch.armId) : isNull(cohorts.armId),
+          ),
+        )
+        .limit(1);
+      if (taken && taken.id !== cohortId) throw new ConflictError("duplicateNumber");
+    }
 
     if (patch.pairedCohortId && patch.pairedCohortId !== current.pairedCohortId) {
       await assertPairable(tx, studyId, cohortId, patch.pairedCohortId);
@@ -666,6 +700,7 @@ export async function updateCohort(params: {
       "minSize",
       "maxSize",
       "pairedCohortId",
+      "number",
     ];
     const before: Record<string, unknown> = {};
     const after: Record<string, unknown> = {};
@@ -1089,6 +1124,8 @@ export async function assignToCohort(params: {
       .values({ studyId, cohortId, participantId, assignedBy: actorId })
       .returning({ id: participantCohortAssignments.id });
 
+    await assignCohortCodeIn(tx, { studyId, cohortId, participantId, actorId });
+
     await recordAuditEvent(tx, {
       studyId,
       actor: { type: "STAFF", id: actorId },
@@ -1196,6 +1233,8 @@ export async function transferToCohort(params: {
       .values({ studyId, cohortId: toCohortId, participantId, assignedBy: actorId })
       .returning({ id: participantCohortAssignments.id });
 
+    await assignCohortCodeIn(tx, { studyId, cohortId: toCohortId, participantId, actorId });
+
     await recordAuditEvent(tx, {
       studyId,
       actor: { type: "STAFF", id: actorId },
@@ -1210,6 +1249,151 @@ export async function transferToCohort(params: {
         previousAssignmentId: current.id,
         reason,
       },
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Cohort codes (D-157)
+// ---------------------------------------------------------------------------
+
+/**
+ * Give a new member their cohort code: the arm's letter, their number in the
+ * cohort, the cohort's number ("P021"). Runs inside the assignment's
+ * transaction.
+ *
+ * Only when the cohort has a number and its arm a letter: otherwise the person
+ * keeps the code they have, and staff can type one by hand. A person whose
+ * code already belongs to this cohort keeps it. The next number is the lowest
+ * not already used by any code in the study for this arm and cohort, so a
+ * member who left keeps their number and nobody inherits it.
+ *
+ * The old code is replaced (founder decision, 2026-12): it is still in the
+ * audit row, which is how a Qualtrics response carrying the earlier code can
+ * be traced.
+ */
+async function assignCohortCodeIn(
+  tx: DbExecutor,
+  params: { studyId: string; cohortId: string; participantId: string; actorId: string },
+): Promise<string | null> {
+  const { studyId, cohortId, participantId, actorId } = params;
+  const [cohort] = await tx
+    .select({ number: cohorts.number, code: cohorts.code, prefix: studyArms.participantCodePrefix })
+    .from(cohorts)
+    .leftJoin(studyArms, eq(studyArms.id, cohorts.armId))
+    .where(and(eq(cohorts.id, cohortId), eq(cohorts.studyId, studyId)))
+    .limit(1);
+  if (!cohort?.number || !cohort.prefix) return null;
+
+  const [person] = await tx
+    .select({ code: participants.code })
+    .from(participants)
+    .where(eq(participants.id, participantId))
+    .limit(1);
+  if (!person) return null;
+  if (cohortMemberNumber(person.code, cohort.prefix, cohort.number) !== null) return person.code;
+
+  const used = await tx
+    .select({ code: participants.code })
+    .from(participants)
+    .where(and(eq(participants.studyId, studyId), sql`${participants.code} like ${cohort.prefix + "%"}`));
+  const n = nextCohortMemberNumber(
+    used.map((u) => u.code),
+    cohort.prefix,
+    cohort.number,
+  );
+  if (n === null) throw new ConflictError("cohortCodesExhausted");
+  const code = formatCohortParticipantCode(cohort.prefix, n, cohort.number);
+
+  await tx.update(participants).set({ code }).where(eq(participants.id, participantId));
+  await recordAuditEvent(tx, {
+    studyId,
+    actor: { type: "STAFF", id: actorId },
+    action: "participant.code_changed",
+    entityType: "participant",
+    entityId: participantId,
+    before: { code: person.code },
+    after: { code },
+    metadata: { via: "cohort_assignment", cohortCode: cohort.code },
+  });
+  return code;
+}
+
+/**
+ * Type a participant's code by hand (D-157). Same shape rules as the
+ * database (`participants_code_format`), unique in the study, audited with
+ * the old and new code.
+ */
+export async function setParticipantCode(params: {
+  studyId: string;
+  participantId: string;
+  actorId: string;
+  code: string;
+}): Promise<void> {
+  const code = params.code.trim().toUpperCase();
+  if (!isValidParticipantCode(code)) throw new ConflictError("invalidCode");
+
+  await getDb().transaction(async (tx) => {
+    const [person] = await tx
+      .select({ code: participants.code })
+      .from(participants)
+      .where(and(eq(participants.id, params.participantId), eq(participants.studyId, params.studyId)))
+      .limit(1);
+    if (!person) throw new NotFoundError("participant", params.participantId);
+    if (person.code === code) return;
+
+    const [taken] = await tx
+      .select({ id: participants.id })
+      .from(participants)
+      .where(and(eq(participants.studyId, params.studyId), eq(participants.code, code)))
+      .limit(1);
+    if (taken) throw new ConflictError("codeTaken");
+
+    await tx.update(participants).set({ code }).where(eq(participants.id, params.participantId));
+    await recordAuditEvent(tx, {
+      studyId: params.studyId,
+      actor: { type: "STAFF", id: params.actorId },
+      action: "participant.code_changed",
+      entityType: "participant",
+      entityId: params.participantId,
+      before: { code: person.code },
+      after: { code },
+      metadata: { via: "manual" },
+    });
+  });
+}
+
+/** The letter an arm's cohort codes start with (D-157). Null switches it off. */
+export async function setArmCodePrefix(params: {
+  studyId: string;
+  armId: string;
+  actorId: string;
+  prefix: string | null;
+}): Promise<void> {
+  const prefix = params.prefix?.trim().toUpperCase() || null;
+  if (prefix !== null && !/^[A-Z]$/.test(prefix)) throw new ConflictError("invalidPrefix");
+
+  await getDb().transaction(async (tx) => {
+    const [arm] = await tx
+      .select({ code: studyArms.code, prefix: studyArms.participantCodePrefix })
+      .from(studyArms)
+      .where(and(eq(studyArms.id, params.armId), eq(studyArms.studyId, params.studyId)))
+      .limit(1);
+    if (!arm) throw new NotFoundError("study arm", params.armId);
+    if (arm.prefix === prefix) return;
+
+    await tx
+      .update(studyArms)
+      .set({ participantCodePrefix: prefix, updatedAt: new Date() })
+      .where(eq(studyArms.id, params.armId));
+    await recordAuditEvent(tx, {
+      studyId: params.studyId,
+      actor: { type: "STAFF", id: params.actorId },
+      action: "study_arm.code_prefix_changed",
+      entityType: "study_arm",
+      entityId: params.armId,
+      before: { participantCodePrefix: arm.prefix },
+      after: { participantCodePrefix: prefix, armCode: arm.code },
     });
   });
 }

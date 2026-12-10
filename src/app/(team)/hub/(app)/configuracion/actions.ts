@@ -36,7 +36,9 @@ import {
   ARM_NAME_MAX_LENGTH,
   ConflictError as CohortConflictError,
   createStudyArm,
+  setArmCodePrefix,
 } from "@/services/cohorts";
+import { EvaluationEmailRefused, setEvaluationTemplates } from "@/services/evaluation-email";
 import {
   createProgramStage,
   ConflictError as ProgramStageConflictError,
@@ -685,5 +687,78 @@ export async function createArmAction(
 
   revalidate();
   revalidatePath(`${TEAM_BASE_PATH}/cohortes`);
+  return { error: null, ok: true };
+}
+
+// --- Cohort codes and evaluation emails (D-156, D-157) ----------------------
+
+const prefixSchema = z.object({
+  armId: z.string().uuid(),
+  prefix: z.union([z.literal(""), z.string().trim().toUpperCase().regex(/^[A-Z]$/)]),
+});
+
+/** The letter an arm's cohort codes start with: "P", "C" (D-157). */
+export async function setArmCodePrefixAction(
+  _prev: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const ctx = await getStudyContext();
+  if (!ctx) return { error: "forbidden" };
+
+  const parsed = prefixSchema.safeParse({ armId: formData.get("armId"), prefix: formData.get("prefix") ?? "" });
+  if (!parsed.success) return { error: "invalid" };
+
+  try {
+    assertPermission(ctx, "study.settings.manage");
+    await setArmCodePrefix({
+      studyId: ctx.study.id,
+      armId: parsed.data.armId,
+      actorId: ctx.session.userId,
+      prefix: parsed.data.prefix || null,
+    });
+  } catch (err) {
+    if (err instanceof CohortConflictError) return { error: "invalid" };
+    return fail(err, "study_arm.prefix");
+  }
+
+  revalidate();
+  revalidatePath(`${TEAM_BASE_PATH}/cohortes`);
+  return { error: null, ok: true };
+}
+
+const evaluationTemplatesSchema = z.object({
+  continueTemplateId: z.union([z.literal(""), z.string().uuid()]),
+  declineTemplateId: z.union([z.literal(""), z.string().uuid()]),
+});
+
+/** Which email "Continúa" and "No continúa" send when someone presses the button (D-156). */
+export async function setEvaluationTemplatesAction(
+  _prev: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
+  const ctx = await getStudyContext();
+  if (!ctx) return { error: "forbidden" };
+
+  const parsed = evaluationTemplatesSchema.safeParse({
+    continueTemplateId: formData.get("continueTemplateId") ?? "",
+    declineTemplateId: formData.get("declineTemplateId") ?? "",
+  });
+  if (!parsed.success) return { error: "invalid" };
+
+  try {
+    assertPermission(ctx, "study.settings.manage");
+    await setEvaluationTemplates({
+      studyId: ctx.study.id,
+      actorId: ctx.session.userId,
+      continueTemplateId: parsed.data.continueTemplateId || null,
+      declineTemplateId: parsed.data.declineTemplateId || null,
+    });
+  } catch (err) {
+    if (err instanceof EvaluationEmailRefused) return { error: "automaticTemplate" };
+    return fail(err, "study.evaluation_templates");
+  }
+
+  revalidate();
+  revalidatePath(`${TEAM_BASE_PATH}/solicitudes`);
   return { error: null, ok: true };
 }

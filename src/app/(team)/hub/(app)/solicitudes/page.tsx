@@ -15,6 +15,7 @@ import { SCREENING_STATUSES } from "@/domain/screening";
 import { ELIGIBILITY_STATUSES } from "@/domain/participant-state";
 import { TEAM_BASE_PATH } from "@/domain/navigation";
 import { RESIDENCE_FILTERS, isResidenceFilter, type ResidenceFilter } from "@/domain/residence";
+import { getEvaluationTemplates } from "@/services/evaluation-email";
 import { listEligibilityReasons } from "@/services/participant-ops";
 import { countApplicationsByStatus, listApplicationCards } from "@/services/recruitment";
 import { getStudyFlowCounts } from "@/services/study-flow";
@@ -69,14 +70,22 @@ export default async function ApplicationsPage({
   const canReadScreening = ctx.permissions.has("screening.read");
   const canManageScreening = ctx.permissions.has("screening.manage");
 
-  const [rows, counts, flow, reasons] = await Promise.all([
+  // The evaluation email goes to the applicant's address (D-156).
+  const canSendEmail = canManage && includeContact;
+
+  const [rows, counts, flow, reasons, evaluationTemplates] = await Promise.all([
     // The kanban lays every status out as its own column, so a single-status
     // filter would just empty every column but one — fetch everything instead.
     listApplicationCards(ctx.study.id, { includeContact, status: isKanban ? undefined : status, residence }),
     countApplicationsByStatus(ctx.study.id),
     canReadScreening ? getStudyFlowCounts(ctx.study.id) : Promise.resolve(null),
     canManageScreening ? listEligibilityReasons(ctx.study.id) : Promise.resolve([]),
+    getEvaluationTemplates(ctx.study.id),
   ]);
+  const emails = {
+    continue: evaluationTemplates.continueTemplate,
+    decline: evaluationTemplates.declineTemplate,
+  };
 
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const base = `${TEAM_BASE_PATH}/solicitudes`;
@@ -114,6 +123,7 @@ export default async function ApplicationsPage({
     forbidden: t("common.noAccess"),
     invalid: t("applications.error.invalid"),
     failed: t("applications.error.failed"),
+    reasonRequired: t("applications.evaluation.reasonRequiredHere"),
   };
   const cardLabels: ApplicationCardLabels = {
     statusLabels,
@@ -125,8 +135,46 @@ export default async function ApplicationsPage({
     ),
     statusLabel: t("applications.card.statusLabel"),
     noTransitions: t("applications.card.noTransitions"),
-    screeningWhen: t("applications.card.screeningWhen"),
-    schedule: t("applications.card.schedule"),
+    decline: {
+      title: t("applications.evaluation.declineTitle", { code: "{code}" }),
+      boundary: t("applications.evaluation.declineBoundary"),
+      reason: t("applications.evaluation.reason"),
+      other: t("applications.evaluation.other"),
+      otherPlaceholder: t("applications.evaluation.otherPlaceholder"),
+      confirm: t("applications.evaluation.confirm"),
+      cancel: t("common.cancel"),
+      noReasons: t("applications.evaluation.noReasons"),
+    },
+    recorded: t("applications.evaluation.recorded"),
+    reasonShown: t("applications.evaluation.reasonShown"),
+    email: {
+      sendContinue: t("applications.email.sendContinue"),
+      sendDecline: t("applications.email.sendDecline"),
+      previewTitle: t("applications.email.previewTitle"),
+      previewHelp: t("applications.email.previewHelp"),
+      send: t("applications.email.send"),
+      sent: t("applications.email.sent"),
+      sentOn: t("applications.email.sentOn", { date: "{date}" }),
+      noEmail: t("applications.email.noEmail"),
+      notConfigured: t("applications.email.notConfigured"),
+      errors: Object.fromEntries(
+        [
+          "forbidden",
+          "invalid",
+          "failed",
+          "notDecided",
+          "notConfigured",
+          "templateRefused",
+          "alreadySent",
+          "mailNotConfigured",
+          "noEmail",
+          "missingValues",
+          "rejected",
+          "network",
+          "notFound",
+        ].map((k) => [k, t(`applications.email.error.${k}`)]),
+      ),
+    },
     // Placeholders filled per card on the client.
     screeningOn: t("applications.card.screeningOn", { date: "{date}" }),
     screeningResult: t("applications.card.screeningResult", { result: "{result}" }),
@@ -147,6 +195,7 @@ export default async function ApplicationsPage({
       reasonNotAllowed: t("participants.error.reasonNotAllowed"),
       reasonNotApplicable: t("participants.error.reasonNotApplicable"),
       noteTooLong: t("participants.error.noteTooLong"),
+      noteRequired: t("participants.error.noteRequired"),
     },
     completeForm: {
       submit: t("participants.recordResult"),
@@ -172,7 +221,7 @@ export default async function ApplicationsPage({
   };
   const reasonOptions = reasons
     .filter((r) => r.active)
-    .map((r) => ({ id: r.id, label: r.labelEs, appliesTo: [...r.appliesTo] }));
+    .map((r) => ({ id: r.id, label: r.labelEs, appliesTo: [...r.appliesTo], requiresNote: Boolean(r.requiresNote) }));
 
   return (
     <div className="space-y-6">
@@ -303,6 +352,8 @@ export default async function ApplicationsPage({
           canManageScreening={canManageScreening}
           reasons={reasonOptions}
           cardLabels={cardLabels}
+          emails={emails}
+          canSendEmail={canSendEmail}
         />
       ) : view === "gallery" ? (
         <div className="grid min-w-0 gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
@@ -316,6 +367,8 @@ export default async function ApplicationsPage({
               reasons={reasonOptions}
               labels={cardLabels}
               timeZone={ctx.study.timezone}
+              emails={emails}
+              canSendEmail={canSendEmail}
             />
           ))}
         </div>

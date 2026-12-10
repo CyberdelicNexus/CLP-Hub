@@ -1,18 +1,24 @@
 import "server-only";
-import { and, asc, eq, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import { recordAuditEvent } from "@/audit/record";
 import { getDb } from "@/db/client";
 import {
   cohortPlannedMessages,
+  cohortPlanResponses,
   cohorts,
   communicationTemplates,
   participantCohortAssignments,
+  participantContacts,
+  participants,
+  users,
   type CohortPlannedMessage,
 } from "@/db/schema";
+import { isPlanResponseStatus, MAX_REMINDERS, type PlanResponseStatus } from "@/domain/control-followup";
 import { automaticTemplateProblem } from "@/domain/automation";
 import type { CommunicationAudience, CommunicationChannel } from "@/domain/communication";
 import { raiseAlert } from "./automation";
 import { deliverAutomaticEmail, isMailConfigured } from "./email-delivery";
+import { recordSend } from "./communications";
 import { NotFoundError } from "./sessions";
 
 /**
@@ -46,6 +52,9 @@ export interface PlanEntry {
   };
   /** Null when it will send on its own; otherwise why it is copy-only. */
   manualReason: ReturnType<typeof automaticTemplateProblem>;
+  /** D-158: the team follows up who answered it. */
+  expectsResponse: boolean;
+  reminderTemplateId: string | null;
 }
 
 export class PlanLockedError extends Error {
@@ -76,6 +85,8 @@ export async function listCohortPlan(studyId: string, cohortId: string): Promise
       audience: template.audience,
     },
     manualReason: automaticTemplateProblem(template),
+    expectsResponse: plan.expectsResponse,
+    reminderTemplateId: plan.reminderTemplateId,
   }));
 }
 
@@ -185,6 +196,8 @@ export async function processDuePlannedMessages(params: {
     .select({ plan: cohortPlannedMessages, template: communicationTemplates })
     .from(cohortPlannedMessages)
     .innerJoin(communicationTemplates, eq(communicationTemplates.id, cohortPlannedMessages.templateId))
+    // D-158: nothing goes out until someone activated this cohort's emails.
+    .innerJoin(cohorts, and(eq(cohorts.id, cohortPlannedMessages.cohortId), isNotNull(cohorts.planActivatedAt)))
     .where(
       and(
         eq(cohortPlannedMessages.studyId, studyId),
@@ -261,4 +274,304 @@ export async function processDuePlannedMessages(params: {
   }
 
   return { sent, failed };
+}
+
+// ---------------------------------------------------------------------------
+// D-158: activation, follow-up and reminders (the control group)
+// ---------------------------------------------------------------------------
+
+/**
+ * "Activar correos automáticos": until someone presses it, the processor
+ * sends none of this cohort's planned emails, whatever their dates. Turning it
+ * off stops the ones not yet sent; what went out stays recorded.
+ */
+export async function setCohortPlanActive(params: {
+  studyId: string;
+  cohortId: string;
+  actorId: string;
+  active: boolean;
+}): Promise<void> {
+  const { studyId, cohortId, actorId, active } = params;
+  await getDb().transaction(async (tx) => {
+    const [cohort] = await tx
+      .select({ code: cohorts.code, activatedAt: cohorts.planActivatedAt })
+      .from(cohorts)
+      .where(and(eq(cohorts.id, cohortId), eq(cohorts.studyId, studyId)))
+      .limit(1);
+    if (!cohort) throw new NotFoundError("cohort", cohortId);
+    if (Boolean(cohort.activatedAt) === active) return;
+
+    const now = new Date();
+    await tx
+      .update(cohorts)
+      .set({ planActivatedAt: active ? now : null, planActivatedBy: active ? actorId : null, updatedAt: now })
+      .where(eq(cohorts.id, cohortId));
+    await recordAuditEvent(tx, {
+      studyId,
+      actor: { type: "STAFF", id: actorId },
+      action: active ? "cohort_plan.activated" : "cohort_plan.deactivated",
+      entityType: "cohort",
+      entityId: cohortId,
+      before: { planActivatedAt: cohort.activatedAt?.toISOString() ?? null },
+      after: { planActivatedAt: active ? now.toISOString() : null, cohortCode: cohort.code },
+    });
+  });
+}
+
+/** When the cohort's automatic emails were switched on, and by whom (D-158). */
+export async function getCohortPlanActivation(
+  studyId: string,
+  cohortId: string,
+): Promise<{ at: Date | null; by: string | null } | null> {
+  const [row] = await getDb()
+    .select({ at: cohorts.planActivatedAt, by: users.displayName })
+    .from(cohorts)
+    .leftJoin(users, eq(users.id, cohorts.planActivatedBy))
+    .where(and(eq(cohorts.id, cohortId), eq(cohorts.studyId, studyId)))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Whether a planned message is followed up, and its WhatsApp reminder template. */
+export async function setPlanFollowUp(params: {
+  studyId: string;
+  planId: string;
+  actorId: string;
+  expectsResponse: boolean;
+  reminderTemplateId: string | null;
+}): Promise<void> {
+  const { studyId, planId, actorId, expectsResponse, reminderTemplateId } = params;
+  await getDb().transaction(async (tx) => {
+    const [plan] = await tx
+      .select()
+      .from(cohortPlannedMessages)
+      .where(and(eq(cohortPlannedMessages.id, planId), eq(cohortPlannedMessages.studyId, studyId)))
+      .limit(1);
+    if (!plan) throw new NotFoundError("cohort planned message", planId);
+
+    if (reminderTemplateId) {
+      const [tpl] = await tx
+        .select({ channel: communicationTemplates.channel, audience: communicationTemplates.audience })
+        .from(communicationTemplates)
+        .where(and(eq(communicationTemplates.id, reminderTemplateId), eq(communicationTemplates.studyId, studyId)))
+        .limit(1);
+      // A reminder is a personal WhatsApp: a group channel would name one
+      // person to the whole cohort (D-041).
+      if (!tpl || tpl.audience !== "PARTICIPANT") throw new NotFoundError("communication template", reminderTemplateId);
+    }
+    if (plan.expectsResponse === expectsResponse && plan.reminderTemplateId === reminderTemplateId) return;
+
+    await tx
+      .update(cohortPlannedMessages)
+      .set({ expectsResponse, reminderTemplateId, updatedAt: new Date() })
+      .where(eq(cohortPlannedMessages.id, planId));
+    await recordAuditEvent(tx, {
+      studyId,
+      actor: { type: "STAFF", id: actorId },
+      action: "cohort_plan.follow_up_changed",
+      entityType: "cohort_planned_message",
+      entityId: planId,
+      before: { expectsResponse: plan.expectsResponse, reminderTemplateId: plan.reminderTemplateId },
+      after: { expectsResponse, reminderTemplateId },
+    });
+  });
+}
+
+export interface FollowUpMember {
+  participantId: string;
+  code: string;
+  /** Only with participants.contact.read. */
+  fullName: string | null;
+}
+
+export interface FollowUpView {
+  members: FollowUpMember[];
+  /** Keyed `${planId}:${participantId}`. Absent means PENDING, no reminders. */
+  cells: Record<string, { status: PlanResponseStatus; remindersSent: number; lastReminderAt: Date | null }>;
+}
+
+/** The cohort's current members and the recorded follow-up for its plan. */
+export async function listFollowUp(
+  studyId: string,
+  cohortId: string,
+  options: { includeContact: boolean },
+): Promise<FollowUpView> {
+  const db = getDb();
+  const memberRows = await db
+    .select({
+      participantId: participants.id,
+      code: participants.code,
+      fullName: participantContacts.fullName,
+    })
+    .from(participantCohortAssignments)
+    .innerJoin(participants, eq(participants.id, participantCohortAssignments.participantId))
+    .leftJoin(participantContacts, eq(participantContacts.participantId, participants.id))
+    .where(
+      and(
+        eq(participantCohortAssignments.studyId, studyId),
+        eq(participantCohortAssignments.cohortId, cohortId),
+        isNull(participantCohortAssignments.removedAt),
+      ),
+    )
+    .orderBy(asc(participants.code));
+
+  const planIds = (
+    await db
+      .select({ id: cohortPlannedMessages.id })
+      .from(cohortPlannedMessages)
+      .where(and(eq(cohortPlannedMessages.studyId, studyId), eq(cohortPlannedMessages.cohortId, cohortId)))
+  ).map((r) => r.id);
+
+  const cells: FollowUpView["cells"] = {};
+  if (planIds.length) {
+    const rows = await db
+      .select()
+      .from(cohortPlanResponses)
+      .where(and(eq(cohortPlanResponses.studyId, studyId), inArray(cohortPlanResponses.plannedMessageId, planIds)));
+    for (const r of rows) {
+      cells[`${r.plannedMessageId}:${r.participantId}`] = {
+        status: r.status,
+        remindersSent: r.remindersSent,
+        lastReminderAt: r.lastReminderAt,
+      };
+    }
+  }
+
+  return {
+    members: memberRows.map((m) => ({
+      participantId: m.participantId,
+      code: m.code,
+      fullName: options.includeContact ? m.fullName : null,
+    })),
+    cells,
+  };
+}
+
+async function loadFollowUpTarget(studyId: string, planId: string, participantId: string) {
+  const db = getDb();
+  const [plan] = await db
+    .select({
+      id: cohortPlannedMessages.id,
+      cohortId: cohortPlannedMessages.cohortId,
+      reminderTemplateId: cohortPlannedMessages.reminderTemplateId,
+      expectsResponse: cohortPlannedMessages.expectsResponse,
+    })
+    .from(cohortPlannedMessages)
+    .where(and(eq(cohortPlannedMessages.id, planId), eq(cohortPlannedMessages.studyId, studyId)))
+    .limit(1);
+  if (!plan) throw new NotFoundError("cohort planned message", planId);
+  const [member] = await db
+    .select({ code: participants.code })
+    .from(participantCohortAssignments)
+    .innerJoin(participants, eq(participants.id, participantCohortAssignments.participantId))
+    .where(
+      and(
+        eq(participantCohortAssignments.cohortId, plan.cohortId),
+        eq(participantCohortAssignments.participantId, participantId),
+        isNull(participantCohortAssignments.removedAt),
+      ),
+    )
+    .limit(1);
+  if (!member) throw new NotFoundError("cohort member", participantId);
+  return { plan, code: member.code };
+}
+
+/** Responded / not responded, as a person saw it in Qualtrics. */
+export async function setPlanResponse(params: {
+  studyId: string;
+  planId: string;
+  participantId: string;
+  actorId: string;
+  status: PlanResponseStatus;
+}): Promise<void> {
+  const { studyId, planId, participantId, actorId, status } = params;
+  if (!isPlanResponseStatus(status)) throw new NotFoundError("status", String(status));
+  const { code } = await loadFollowUpTarget(studyId, planId, participantId);
+
+  await getDb().transaction(async (tx) => {
+    const [current] = await tx
+      .select()
+      .from(cohortPlanResponses)
+      .where(and(eq(cohortPlanResponses.plannedMessageId, planId), eq(cohortPlanResponses.participantId, participantId)))
+      .limit(1);
+    const before = current?.status ?? "PENDING";
+    if (before === status) return;
+
+    const now = new Date();
+    if (current) {
+      await tx
+        .update(cohortPlanResponses)
+        .set({ status, updatedBy: actorId, updatedAt: now })
+        .where(eq(cohortPlanResponses.id, current.id));
+    } else {
+      await tx
+        .insert(cohortPlanResponses)
+        .values({ studyId, plannedMessageId: planId, participantId, status, updatedBy: actorId });
+    }
+    await recordAuditEvent(tx, {
+      studyId,
+      actor: { type: "STAFF", id: actorId },
+      action: "cohort_plan.response_recorded",
+      entityType: "cohort_planned_message",
+      entityId: planId,
+      before: { status: before },
+      after: { status, participantCode: code },
+    });
+  });
+}
+
+/**
+ * A WhatsApp reminder was copied and sent by a person: recorded in the
+ * communications log (the same `recordSend` every copy-and-send uses) and
+ * counted on the follow-up. Nothing is sent by the Hub (D-004).
+ */
+export async function recordPlanReminder(params: {
+  studyId: string;
+  planId: string;
+  participantId: string;
+  actorId: string;
+}): Promise<void> {
+  const { studyId, planId, participantId, actorId } = params;
+  const { plan, code } = await loadFollowUpTarget(studyId, planId, participantId);
+  if (!plan.reminderTemplateId) throw new NotFoundError("reminder template", planId);
+
+  await recordSend({
+    studyId,
+    target: { kind: "PARTICIPANT", participantId },
+    templateId: plan.reminderTemplateId,
+    actorId,
+  });
+
+  await getDb().transaction(async (tx) => {
+    const [current] = await tx
+      .select()
+      .from(cohortPlanResponses)
+      .where(and(eq(cohortPlanResponses.plannedMessageId, planId), eq(cohortPlanResponses.participantId, participantId)))
+      .limit(1);
+    const count = Math.min((current?.remindersSent ?? 0) + 1, MAX_REMINDERS);
+    const now = new Date();
+    if (current) {
+      await tx
+        .update(cohortPlanResponses)
+        .set({ remindersSent: count, lastReminderAt: now, updatedBy: actorId, updatedAt: now })
+        .where(eq(cohortPlanResponses.id, current.id));
+    } else {
+      await tx.insert(cohortPlanResponses).values({
+        studyId,
+        plannedMessageId: planId,
+        participantId,
+        remindersSent: count,
+        lastReminderAt: now,
+        updatedBy: actorId,
+      });
+    }
+    await recordAuditEvent(tx, {
+      studyId,
+      actor: { type: "STAFF", id: actorId },
+      action: "cohort_plan.reminder_recorded",
+      entityType: "cohort_planned_message",
+      entityId: planId,
+      after: { remindersSent: count, participantCode: code },
+    });
+  });
 }
