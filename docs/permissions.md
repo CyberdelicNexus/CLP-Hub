@@ -76,7 +76,7 @@ Every permission in the matrix is now exercised by a real surface. Notable ones:
 - `alerts.read` — `/hub/alertas`, including acknowledging and resolving.
   There is no separate manage key: a role that could see the queue but not clear
   it would leave the queue permanently full (D-043).
-- `newsletter.manage` — `/hub/boletin`: see, export (CSV, audited) and remove addresses on the Numadelic newsletter list (D-167). The list is not a study's, so holding the key in any study shows all of it.
+- `newsletter.manage` — `/hub/boletin`: see, export (CSV, audited) and remove addresses on the Numadelic newsletter list (D-167), and write, test and send newsletter issues to the confirmed list (D-174; created, deleted, test sent, send started and finished are audited). The list is not a study's, so holding the key in any study shows all of it.
 - `inquiries.manage` — `/hub/consultas`: read and answer public questions (D-088). It also decides who is emailed when one arrives. RESEARCHER holds it as a deliberate exception to "never sees contact data": it covers only an open inquiry's name and email, erased once answered.
 - `communications.approve` — still unused. Whether it should gate the
   APPROVAL_REQUIRED delivery mode is an open question.

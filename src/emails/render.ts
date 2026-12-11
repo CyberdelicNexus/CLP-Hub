@@ -52,6 +52,6 @@ export function participantMessage(params: { subject: string; body: string }): s
   return participantMessageHtml({ ...params, siteUrl: siteUrl() });
 }
 
-export function newsletterConfirm(params: { locale: NewsletterLocale; url: string }): string {
+export function newsletterConfirm(params: { locale: NewsletterLocale; firstName: string; url: string }): string {
   return newsletterConfirmHtml(params);
 }

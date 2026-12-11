@@ -22,14 +22,16 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
 
   return (
     <NewsletterFrame copy={copy} locale={locale} title={copy.title}>
-      <p className="cl-lead apply__intro">{copy.intro}</p>
-      <SubscribeForm copy={copy} origin={typeof origen === "string" ? origen.slice(0, 40) : null} />
-      <p className="apply__trouble">
-        {copy.instagram}{" "}
-        <a href={NUMADELIC_INSTAGRAM.url} className="cl-link" target="_blank" rel="external noopener noreferrer">
-          {NUMADELIC_INSTAGRAM.handle}
-        </a>
-      </p>
+      <div className="nl-band newsletter__band">
+        <p className="nl-band__intro">{copy.intro}</p>
+        <SubscribeForm copy={copy} origin={typeof origen === "string" ? origen.slice(0, 40) : null} />
+        <p className="nl-band__aside">
+          {copy.instagram}{" "}
+          <a href={NUMADELIC_INSTAGRAM.url} className="cl-link" target="_blank" rel="external noopener noreferrer">
+            {NUMADELIC_INSTAGRAM.handle}
+          </a>
+        </p>
+      </div>
     </NewsletterFrame>
   );
 }

@@ -9,7 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { NEWSLETTER_PENDING_DAYS, NEWSLETTER_STATUSES, type NewsletterStatus } from "@/domain/newsletter";
 import { TEAM_BASE_PATH } from "@/domain/navigation";
 import { countNewsletterSubscribers, listNewsletterSubscribers } from "@/services/newsletter";
-import { ExportButton, RemoveButton } from "./controls";
+import { listNewsletterIssues } from "@/services/newsletter-issues";
+import { ExportButton, NewIssueButton, RemoveButton } from "./controls";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("nav");
@@ -22,8 +23,8 @@ const TAB: Record<NewsletterStatus, string> = { CONFIRMED: "confirmados", PENDIN
  * The Numadelic newsletter list (D-167): who signed up at
  * numadelic.org/newsletter. Confirmed addresses are the list; pending ones
  * have not clicked their confirmation link yet and delete themselves after
- * NEWSLETTER_PENDING_DAYS. The newsletter itself is sent elsewhere, from the
- * CSV export, which carries each person's unsubscribe link.
+ * NEWSLETTER_PENDING_DAYS. Issues are written and sent from here too (D-174):
+ * the "Envíos" card lists them and opens the editor.
  */
 export default async function NewsletterPage({ searchParams }: { searchParams: Promise<{ lista?: string }> }) {
   const ctx = await getStudyContext();
@@ -36,7 +37,11 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
 
   const { lista } = await searchParams;
   const status: NewsletterStatus = lista === TAB.PENDING ? "PENDING" : "CONFIRMED";
-  const [rows, counts] = await Promise.all([listNewsletterSubscribers(status), countNewsletterSubscribers()]);
+  const [rows, counts, issues] = await Promise.all([
+    listNewsletterSubscribers(status),
+    countNewsletterSubscribers(),
+    listNewsletterIssues(),
+  ]);
 
   const formatter = new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short", timeZone: ctx.study.timezone });
   const errors = {
@@ -67,7 +72,60 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
       </header>
 
       <Card>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+          <div className="space-y-1">
+            <CardTitle>{t("newsletter.issues.title")}</CardTitle>
+            <p className="max-w-2xl text-sm text-muted-foreground">{t("newsletter.issues.help")}</p>
+          </div>
+          <NewIssueButton
+            labels={{
+              create: t("newsletter.issues.new"),
+              creating: t("newsletter.issues.creating"),
+              errors: {
+                forbidden: t("newsletter.issues.errors.forbidden"),
+                failed: t("newsletter.issues.errors.failed"),
+              },
+            }}
+          />
+        </CardHeader>
+        <CardContent>
+          {issues.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("newsletter.issues.empty")}</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {issues.map((issue) => (
+                <li key={issue.id}>
+                  <Link
+                    href={`${TEAM_BASE_PATH}/boletin/envios/${issue.id}`}
+                    className="-mx-2 flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-3 hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  >
+                    <span className="min-w-0 space-y-0.5">
+                      <span className="block truncate font-medium">
+                        {issue.subject || <span className="text-muted-foreground">{t("newsletter.issues.untitled")}</span>}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {issue.status === "DRAFT"
+                          ? t("newsletter.issues.created", { date: formatter.format(issue.createdAt) })
+                          : t("newsletter.issues.sentOn", {
+                              date: formatter.format(issue.sentAt ?? issue.updatedAt),
+                              count: issue.recipientCount,
+                            })}
+                      </span>
+                    </span>
+                    <StatusBadge tone={issue.status === "SENT" ? "success" : issue.status === "SENDING" ? "info" : "neutral"}>
+                      {t(`newsletter.issues.status.${issue.status}`)}
+                    </StatusBadge>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
         <CardHeader className="space-y-3">
+          <CardTitle>{t("newsletter.subscribersTitle")}</CardTitle>
           <div className="flex flex-wrap gap-2">
             {NEWSLETTER_STATUSES.slice()
               .reverse()
@@ -96,6 +154,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead>{t("newsletter.columns.name")}</TableHead>
                   <TableHead>{t("newsletter.columns.email")}</TableHead>
                   <TableHead>{t("newsletter.columns.locale")}</TableHead>
                   <TableHead>{t("newsletter.columns.source")}</TableHead>
@@ -106,7 +165,10 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
               <TableBody>
                 {rows.map((r) => (
                   <TableRow key={r.id}>
-                    <TableCell className="font-medium">{r.email}</TableCell>
+                    <TableCell className="font-medium">
+                      {[r.firstName, r.lastName].filter(Boolean).join(" ") || "—"}
+                    </TableCell>
+                    <TableCell>{r.email}</TableCell>
                     <TableCell className="uppercase text-muted-foreground">{r.locale}</TableCell>
                     <TableCell className="text-muted-foreground">{sourceLabel(r.source)}</TableCell>
                     <TableCell data-numeric className="text-muted-foreground">

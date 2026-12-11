@@ -187,6 +187,13 @@
   .home__site { justify-content: center; }
 }
 
+/* ------------------------------------------------------------- newsletter
+   The sign-up (D-172), between the hero and the film: the /participar form
+   card (.apply__form in landing.css), centred under its heading. */
+/* The newsletter band (D-172, D-173): the strip and its type live in
+   newsletter.css; here only its place on the page. */
+.home__newsletter { padding: clamp(4rem, 7vw, 6rem) var(--sc-gutter) 0; }
+
 /* ------------------------------------------------------------------- film
    The Clear Light page's player (film-player.tsx, .film in landing.css) with
    the hero's two colours laid over the video's thumbnail (D-109, D-110): the

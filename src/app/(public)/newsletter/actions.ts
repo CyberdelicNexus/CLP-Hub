@@ -3,19 +3,31 @@
 import { getPublicLocale } from "@/i18n/public-locale";
 import { logger } from "@/lib/logger";
 import {
+  NEWSLETTER_EMAIL_MAX_LENGTH,
+  NEWSLETTER_NAME_MAX_LENGTH,
   isNewsletterToken,
   newsletterSource,
   normalizeNewsletterEmail,
-  validateNewsletterEmail,
-  type NewsletterEmailError,
+  normalizeNewsletterName,
+  validateNewsletterSignup,
+  type NewsletterField,
+  type NewsletterFieldError,
 } from "@/domain/newsletter";
 import { confirmNewsletter, subscribeToNewsletter, unsubscribeNewsletter } from "@/services/newsletter";
 
+/** What the visitor typed, sent back so a refused form keeps it (React resets a form after its action). */
+export type SubscribeValues = Record<NewsletterField, string>;
+
 export type SubscribeState =
   | { status: "idle" }
-  | { status: "invalid"; email: NewsletterEmailError | null; consent: boolean }
-  | { status: "unavailable" }
-  | { status: "failed" }
+  | {
+      status: "invalid";
+      errors: Partial<Record<NewsletterField, NewsletterFieldError>>;
+      consent: boolean;
+      values: SubscribeValues;
+    }
+  | { status: "unavailable"; values: SubscribeValues }
+  | { status: "failed"; values: SubscribeValues }
   | { status: "ok" };
 
 const text = (form: FormData, key: string) => {
@@ -24,29 +36,38 @@ const text = (form: FormData, key: string) => {
 };
 
 /**
- * The newsletter sign-up (D-167). Reads an email, the consent tick, where the
+ * The newsletter sign-up (D-167, D-169). Reads a name, a surname, an email, the consent tick, where the
  * visitor came from (a fixed list, `newsletterSource`) and a honeypot; nothing
  * else. "ok" never says whether the address was already on the list.
  */
 export async function subscribeAction(_prev: SubscribeState, form: FormData): Promise<SubscribeState> {
   if (text(form, "website")) return { status: "ok" };
 
-  const email = normalizeNewsletterEmail(text(form, "email"));
-  const emailError = validateNewsletterEmail(email);
+  const input = {
+    firstName: normalizeNewsletterName(text(form, "firstName")),
+    lastName: normalizeNewsletterName(text(form, "lastName")),
+    email: normalizeNewsletterEmail(text(form, "email")),
+  };
+  const errors = validateNewsletterSignup(input);
   const consent = form.get("consent") === "on";
-  if (emailError || !consent) return { status: "invalid", email: emailError, consent: !consent };
+  const values: SubscribeValues = {
+    firstName: text(form, "firstName").slice(0, NEWSLETTER_NAME_MAX_LENGTH),
+    lastName: text(form, "lastName").slice(0, NEWSLETTER_NAME_MAX_LENGTH),
+    email: text(form, "email").slice(0, NEWSLETTER_EMAIL_MAX_LENGTH),
+  };
+  if (Object.keys(errors).length > 0 || !consent) return { status: "invalid", errors, consent: !consent, values };
 
   try {
     const result = await subscribeToNewsletter({
-      email,
+      ...input,
       locale: await getPublicLocale(),
       source: newsletterSource(text(form, "origen")),
     });
-    return { status: result };
+    return result === "ok" ? { status: "ok" } : { status: result, values };
   } catch (err) {
-    // No address in the log line.
+    // No name or address in the log line.
     logger.error({ err: err instanceof Error ? err.message : String(err) }, "newsletter: sign-up failed");
-    return { status: "failed" };
+    return { status: "failed", values };
   }
 }
 

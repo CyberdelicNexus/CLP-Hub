@@ -31,7 +31,7 @@ import { sendMail } from "./mailer";
  *   - a PENDING row older than NEWSLETTER_PENDING_DAYS is deleted.
  *
  * Not tied to a study: audit rows carry no study id. Audit rows carry the row id
- * only, never the address.
+ * only, never the name or the address.
  */
 
 const MINUTE_MS = 60 * 1000;
@@ -56,6 +56,8 @@ async function purgeExpiredPending(): Promise<void> {
  * NEWSLETTER_RESEND_MINUTES.
  */
 export async function subscribeToNewsletter(params: {
+  firstName: string;
+  lastName: string;
   email: string;
   locale: NewsletterLocale;
   source: string;
@@ -92,6 +94,8 @@ export async function subscribeToNewsletter(params: {
       const [row] = await tx
         .update(newsletterSubscribers)
         .set({
+          firstName: params.firstName,
+          lastName: params.lastName,
           email: params.email,
           locale: params.locale,
           token: newToken(),
@@ -105,6 +109,8 @@ export async function subscribeToNewsletter(params: {
     const [row] = await tx
       .insert(newsletterSubscribers)
       .values({
+        firstName: params.firstName,
+        lastName: params.lastName,
         email: params.email,
         emailNormalized: key,
         locale: params.locale,
@@ -120,11 +126,11 @@ export async function subscribeToNewsletter(params: {
   if (prepared === "quiet") return "ok";
 
   const url = confirmUrl(APP_URL, prepared.token);
-  const mail = newsletterConfirmEmail({ locale: params.locale, url });
+  const mail = newsletterConfirmEmail({ locale: params.locale, firstName: params.firstName, url });
   const sent = await sendMail({
     to: [params.email],
     ...mail,
-    html: newsletterConfirm({ locale: params.locale, url }),
+    html: newsletterConfirm({ locale: params.locale, firstName: params.firstName, url }),
     attachments: [logoAttachment()],
   });
   if (!sent.ok) {
@@ -183,6 +189,8 @@ export async function unsubscribeNewsletter(token: string): Promise<void> {
 
 export interface NewsletterRow {
   id: string;
+  firstName: string | null;
+  lastName: string | null;
   email: string;
   locale: string;
   status: NewsletterStatus;
@@ -196,6 +204,8 @@ export async function listNewsletterSubscribers(status: NewsletterStatus): Promi
   const rows = await getDb()
     .select({
       id: newsletterSubscribers.id,
+      firstName: newsletterSubscribers.firstName,
+      lastName: newsletterSubscribers.lastName,
       email: newsletterSubscribers.email,
       locale: newsletterSubscribers.locale,
       status: newsletterSubscribers.status,
@@ -255,6 +265,8 @@ export async function exportNewsletter(params: { actorId: string }): Promise<str
   return getDb().transaction(async (tx) => {
     const rows = await tx
       .select({
+        firstName: newsletterSubscribers.firstName,
+        lastName: newsletterSubscribers.lastName,
         email: newsletterSubscribers.email,
         locale: newsletterSubscribers.locale,
         confirmedAt: newsletterSubscribers.confirmedAt,

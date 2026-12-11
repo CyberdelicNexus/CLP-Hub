@@ -10,6 +10,8 @@ import {
   staffNoticeHtml,
 } from "@/emails/html";
 import { LOGO_PNG_BASE64 } from "@/emails/logo";
+import { buttonsToPlainText, parseButtonLine } from "@/domain/email-buttons";
+import { templateText } from "@/emails/html";
 
 describe("the Hub's branded emails (D-119)", () => {
   /** A reply or a template is typed by a person; it must never become markup. */
@@ -82,5 +84,37 @@ describe("the logo survives phone dark-mode filters (D-164)", () => {
     expect(html).toContain(`background-image:${LOGO_ORB_GRADIENT}`);
     expect(html).toContain("<!--[if mso]><img");
     expect(html).not.toMatch(/url\(/);
+  });
+});
+
+/** D-171: `[Label](https://…)` lines in a template become buttons. */
+describe("template buttons", () => {
+  it("reads a line that is only a button, nothing else", () => {
+    expect(parseButtonLine("[Síguenos](https://www.instagram.com/numadelic)")).toEqual({
+      label: "Síguenos",
+      url: "https://www.instagram.com/numadelic",
+    });
+    expect(parseButtonLine("Mira [esto](https://x.org) ya")).toBeNull();
+    expect(parseButtonLine("[Mal](http://x.org)")).toBeNull();
+    expect(parseButtonLine("[](https://x.org)")).toBeNull();
+  });
+
+  it("writes buttons as 'Label: url' in the plain text", () => {
+    expect(buttonsToPlainText("Hola\n[Apúntate](https://numadelic.org/newsletter)")).toBe(
+      "Hola\nApúntate: https://numadelic.org/newsletter",
+    );
+  });
+
+  it("draws a paragraph of button lines as buttons, escaped", () => {
+    const html = templateText("Texto\n\n[Uno <b>](https://a.org/x?y=1&z=2)\n[Dos](https://b.org)");
+    expect(html.match(/<table role="presentation"/g)).toHaveLength(2);
+    expect(html).toContain("Uno &lt;b&gt;");
+    expect(html).not.toContain("<b>");
+    expect(html).toContain('href="https://b.org"');
+    expect(html).toContain('href="https://a.org/x?y=1&amp;z=2"');
+    // A quote ends no URL: such a line stays text.
+    expect(parseButtonLine('[X](https://a.org/"onmouseover=1)')).toBeNull();
+    // Ordinary text stays a paragraph.
+    expect(html).toContain(">Texto</p>");
   });
 });

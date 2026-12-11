@@ -72,8 +72,9 @@ export const EVALUATION_DECLINE_BODY = lines(
   "Si tienes cualquier pregunta, aquí estamos.",
   // The founder's addition (D-167): Instagram and the newsletter, which a
   // person signs up to themselves (double opt-in); nobody is added to it.
-  "Y si quieres seguir de cerca nuestro trabajo, te esperamos en Instagram como @numadelic:\nhttps://www.instagram.com/numadelic",
-  "También puedes apuntarte a nuestro boletín para recibir nuestras novedades:\nhttps://numadelic.org/newsletter?origen=rechazo",
+  // As buttons (D-171): each `[Label](https://…)` line is drawn as one.
+  "Y si quieres seguir de cerca nuestro trabajo, te esperamos en Instagram (@numadelic) y en nuestro boletín, donde contamos nuestras novedades:",
+  "[Síguenos en Instagram](https://www.instagram.com/numadelic)\n[Apúntate al boletín](https://numadelic.org/newsletter?origen=rechazo)",
   "Un abrazo,\n\nEl equipo de Clear Light",
 );
 

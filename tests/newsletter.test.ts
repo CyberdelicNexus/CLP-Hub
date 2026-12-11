@@ -12,8 +12,10 @@ import {
   newsletterCsv,
   newsletterEmailKey,
   newsletterSource,
+  normalizeNewsletterName,
   unsubscribeUrl,
   validateNewsletterEmail,
+  validateNewsletterSignup,
 } from "@/domain/newsletter";
 import { evaluationTemplateFor } from "@/domain/recruitment";
 import { newsletterConfirmHtml } from "@/emails/html";
@@ -29,6 +31,19 @@ describe("newsletter sign-up rules", () => {
     expect(validateNewsletterEmail("not-an-email")).toBe("invalidEmail");
     expect(validateNewsletterEmail(`${"a".repeat(195)}@x.com`)).toBe("tooLong");
     expect(validateNewsletterEmail("ana@example.org")).toBeNull();
+  });
+
+  it("requires a name and surname with letters in them (D-169)", () => {
+    expect(validateNewsletterSignup({ firstName: "", lastName: "123", email: "ana@example.org" })).toEqual({
+      firstName: "required",
+      lastName: "invalidName",
+    });
+    expect(validateNewsletterSignup({ firstName: "Ana", lastName: "López García", email: "ana@example.org" })).toEqual({});
+    expect(validateNewsletterSignup({ firstName: "a".repeat(121), lastName: "B", email: "x" })).toEqual({
+      firstName: "tooLong",
+      email: "invalidEmail",
+    });
+    expect(normalizeNewsletterName("  María   José ")).toBe("María José");
   });
 
   it("keys one row per address, whatever its casing", () => {
@@ -59,17 +74,24 @@ describe("newsletter export", () => {
   it("quotes cells, defuses formulas and carries each unsubscribe link", () => {
     const csv = newsletterCsv(
       [
-        { email: "ana@example.org", locale: "es", confirmedAt: new Date("2026-12-11T10:00:00Z"), token: "tok" },
-        { email: '=HYPERLINK("x")@evil.com', locale: "en", confirmedAt: null, token: "t2" },
+        {
+          firstName: "Ana",
+          lastName: "López",
+          email: "ana@example.org",
+          locale: "es",
+          confirmedAt: new Date("2026-12-11T10:00:00Z"),
+          token: "tok",
+        },
+        { firstName: "+Eve", lastName: "X", email: '=HYPERLINK("x")@evil.com', locale: "en", confirmedAt: null, token: "t2" },
       ],
       "https://numadelic.org",
     );
     const lines = csv.trim().split("\r\n");
-    expect(lines[0]).toBe('"email","idioma","confirmado","enlace_baja"');
+    expect(lines[0]).toBe('"nombre","apellidos","email","idioma","confirmado","enlace_baja"');
     expect(lines[1]).toBe(
-      '"ana@example.org","es","2026-12-11T10:00:00.000Z","https://numadelic.org/newsletter/baja?t=tok"',
+      '"Ana","López","ana@example.org","es","2026-12-11T10:00:00.000Z","https://numadelic.org/newsletter/baja?t=tok"',
     );
-    expect(lines[2].startsWith(`"'=HYPERLINK(""x"")@evil.com"`)).toBe(true);
+    expect(lines[2].startsWith(`"'+Eve","X","'=HYPERLINK(""x"")@evil.com"`)).toBe(true);
   });
 });
 
@@ -86,19 +108,24 @@ describe("newsletter copy and email", () => {
 
   it("sends the link in both parts, under Numadelic's name, escaped", () => {
     const url = "https://numadelic.org/newsletter/confirmar?t=abc&x=<b>";
-    const text = newsletterConfirmEmail({ locale: "es", url });
+    const text = newsletterConfirmEmail({ locale: "es", firstName: "Ana", url });
     expect(text.subject).toMatch(/Numadelic/);
+    expect(text.text.startsWith("Hola, Ana:")).toBe(true);
     expect(text.text).toContain(url);
-    const html = newsletterConfirmHtml({ locale: "gl", url, logoSrc: "data:," });
+    const html = newsletterConfirmHtml({ locale: "gl", firstName: "<i>Ana</i>", url, logoSrc: "data:," });
+    expect(html).toContain("Ola, &lt;i&gt;Ana&lt;/i&gt;:");
     expect(html).toContain('lang="gl"');
     expect(html).toContain(">Numadelic</p>");
     expect(html).not.toContain("<b>");
   });
 
-  it("collects nothing but the address and the consent on the public form", () => {
+  it("collects nothing but the name, surname, address and consent on the public form", () => {
     const form = readFileSync(join(process.cwd(), "src/app/(public)/newsletter/newsletter-forms.tsx"), "utf8");
-    const names = [...form.matchAll(/name="([a-z]+)"/g)].map((m) => m[1]).sort();
-    expect(names).toEqual(["consent", "email", "origen", "t", "website"]);
+    const names = [
+      ...[...form.matchAll(/name="([a-z]+)"/g)].map((m) => m[1]),
+      ...[...form.matchAll(/field\("([a-zA-Z]+)"/g)].map((m) => m[1]),
+    ].sort();
+    expect(names).toEqual(["consent", "email", "firstName", "lastName", "origen", "t", "website"]);
   });
 });
 
@@ -113,10 +140,10 @@ describe("evaluation emails", () => {
     expect(evaluationTemplateFor("SUBMITTED", ids)).toBeUndefined();
   });
 
-  it("puts the Instagram and newsletter lines in the 'No continúa' email", () => {
+  it("puts the Instagram and newsletter buttons in the 'No continúa' email (D-171)", () => {
     expect(EVALUATION_DECLINE_BODY).toContain("@numadelic");
-    expect(EVALUATION_DECLINE_BODY).toContain("https://www.instagram.com/numadelic");
-    expect(EVALUATION_DECLINE_BODY).toContain("https://numadelic.org/newsletter?origen=rechazo");
+    expect(EVALUATION_DECLINE_BODY).toContain("[Síguenos en Instagram](https://www.instagram.com/numadelic)");
+    expect(EVALUATION_DECLINE_BODY).toContain("[Apúntate al boletín](https://numadelic.org/newsletter?origen=rechazo)");
     // Joana's support lines are still there, before the new ones.
     expect(EVALUATION_DECLINE_BODY.indexOf("024")).toBeLessThan(EVALUATION_DECLINE_BODY.indexOf("@numadelic"));
   });

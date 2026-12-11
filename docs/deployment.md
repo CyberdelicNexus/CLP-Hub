@@ -94,10 +94,13 @@ also needs the email variables below.
 the deployment's database *before* the code that reads the new columns is
 deployed, or the team pages that read them answer 500.
 The same holds for 0036 (D-155 to D-158), 0037 (D-161), 0038 (D-162),
-0039 (D-167) and 0040 (D-168): the cohort, settings, participant, Solicitudes
+0039 (D-167), 0040 (D-168), 0041 (D-169) and 0042 (D-174): the cohort, settings, participant, Solicitudes
 and Boletín pages, and numadelic.org/newsletter, read their new tables and
 columns. The newsletter's confirmation link is built from `APP_URL`: without
-it the sign-up form answers with an error and sends nothing.
+it the sign-up form answers with an error and sends nothing. Sending an issue
+from Boletín (D-174) also needs `APP_URL` (each email's unsubscribe link) and
+the email variables below; it sends one email about every 0.55 s, so a list of
+1,000 takes about nine minutes with the Hub page open.
 
 ## Email (inquiry inbox, D-088)
 

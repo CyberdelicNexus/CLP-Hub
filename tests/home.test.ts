@@ -36,9 +36,9 @@ describe("the numadelic.org home page (D-105)", () => {
   it("offers Clear Light and the two sites, and opens the outside links safely", () => {
     const page = read("src/app/(public)/page.tsx");
     expect(page).toMatch(/href=\{PUBLIC_BASE_PATH\} className="cl-btn"/);
-    // The two sites, the paper cards and the press cards.
-    expect(page.match(/target="_blank" rel="noopener noreferrer"/g)).toHaveLength(3);
-    expect(page.match(/target="_blank"/g)).toHaveLength(3);
+    // The two sites, the paper cards, the press cards and Instagram (D-172).
+    expect(page.match(/target="_blank" rel="noopener noreferrer"/g)).toHaveLength(4);
+    expect(page.match(/target="_blank"/g)).toHaveLength(4);
     expect(PUBLIC_BASE_PATH).toBe("/clearlight");
   });
 

@@ -6716,6 +6716,143 @@ answered the Qualtrics questionnaire.
 - Once sent, the card says when, and it cannot be sent a second time to the
   same person, like the other two.
 
+## D-169 · 2026-12-11 · The newsletter also takes the name and surname
+
+The founder asked for the newsletter form to take the person's name and
+surname, not only the email (D-167 kept the address and language alone).
+
+- The form asks for Nombre and Apellidos, required, validated like
+  /participar's (letters, up to 120 characters). The confirmation email greets
+  the person by first name; the Boletín page and the CSV export show both.
+- Migration 0041 adds `first_name` and `last_name`, nullable in SQL with a
+  length check: the code deployed before this change inserts without them, so
+  requiring them at the database would have broken sign-ups until the new code
+  was live. The table was empty, so no row lacks a name in practice.
+- The consent version moves to `2026-12-11-nombre`, and the privacy policy line
+  now lists the name and surname, in all three languages.
+
+## D-170 · 2026-12-11 · The participant page carries the application card's controls
+
+The founder asked that the status and email tools on a Solicitudes card also
+be usable from the participant's own page.
+
+- A "Solicitud" card at the top of the participant page shows each of the
+  person's applications with the card's status select (Incompleta, Prueba,
+  Continúa, No continúa with its reason dialog) and its email button (preview,
+  editing, once-only). It is the same component (`ApplicationEvaluationPanel`,
+  exported from `application-card.tsx`), the same server actions and the same
+  audit, behind the same permissions (`applications.read` to see it,
+  `applications.manage` to change it, `screening.manage` for Continúa / No
+  continúa, `participants.contact.read` too for the email).
+- The card's wording is built once (`solicitudes/card-labels.ts`) and shared by
+  both pages, so they cannot drift apart.
+- The status and email actions now also refresh every participant page
+  (`revalidatePath(…/participantes, "layout")`), not only the list.
+- An archived participant shows no applications here, as on Solicitudes
+  (D-162): recover them first.
+
+## D-171 · 2026-12-11 · Buttons in template emails
+
+The founder asked for the "No continúa" email's Instagram and newsletter links
+as buttons instead of bare URLs.
+
+- A line of a template that is only `[Label](https://…)` is drawn as a button
+  in the HTML part (`templateText` in `emails/html.ts`), one under the other
+  when a paragraph holds several, and written "Label: https://…" in the
+  plain-text part (`buttonsToPlainText`). Only https links, labels up to 80
+  characters, everything escaped. A button line inside running text reads as a
+  plain link.
+- It is the template's own syntax, so the team can add or change buttons in
+  Comunicaciones or in the card's preview without code; the preview's help
+  says so. Other emails (inquiry replies, staff notices) are unchanged.
+- m02 now ends with one sentence and two buttons, "Síguenos en Instagram" and
+  "Apúntate al boletín", in place of the two URLs.
+
+## D-172 · 2026-12-11 · Home page: newsletter sign-up between the hero and the film
+
+The founder is opening the newsletter and asked for a sign-up section on the
+numadelic.org home page, between the hero and the video.
+
+- `src/app/(public)/page.tsx` renders `.home__newsletter` before the film. It
+  holds the same eyebrow, title, intro and `SubscribeForm` as `/newsletter`,
+  in the visitor's language (`NEWSLETTER_COPY`), and the Instagram line
+  underneath. There is one form and one copy source, so the double opt-in,
+  consent checkbox, honeypot and rate limits of D-167 and D-169 apply unchanged.
+- The form posts with `origen=inicio`, mapped to the new source `HOME`, so the
+  Boletín page shows where each subscriber signed up. No migration: `source`
+  is free text checked by pattern.
+- Styling lives in `home.css` and is centred to match the hero. The form card
+  keeps the `/newsletter` look, left-aligned, 100% width up to its own maximum.
+
+## D-173 · 2026-12-11 · The sign-up form becomes one slim strip
+
+The founder found D-172's section "blocky and boring" and asked for a thin
+horizontal stack with gradient borders and a hover effect, on the home page and
+on `/newsletter`.
+
+- `SubscribeForm` is now one pill (`.nl-strip`, `components/landing/newsletter.css`,
+  imported by the form itself): name, surname and email side by side with
+  hairlines between them, and the button at the end. The border is the site's
+  violet-to-pink gradient (padding-box over border-box). On hover or focus its
+  colours drift across, a blurred copy of the gradient glows behind it, and a
+  field gets a soft tint. The button's arrow moves along and a sheen crosses it.
+  Under 720px the strip folds into two rows (name and surname, then email and a
+  full-width button). Motion stops under `prefers-reduced-motion`.
+- Labels are still in the markup, visually hidden; the placeholders carry them
+  on screen. Errors are listed under the strip (field name, then the problem),
+  each tied to its input with `aria-describedby`, and the field is tinted.
+- **Typed values are kept** when the form is refused. React resets a form after
+  its action, which used to wipe what the visitor had typed. The action now
+  sends the values back and the inputs use them as defaults.
+- The heading around the form on the home page is smaller (`.nl-band`), so the
+  section reads as a band between the hero and the film, not a page of its own.
+  `/newsletter` keeps its large page title and uses the same strip.
+
+## D-174 · 2026-12-11 · Newsletter issues are written and sent from the Hub
+
+The founder asked for a place in the Hub to see the list and also write and send
+an email, with rich text like the content editor.
+
+- **Editor.** Boletín has an "Envíos" card above the subscriber list. "Nuevo
+  envío" creates a draft and opens `/hub/boletin/envios/[id]`: subject, preview
+  line, and a body that uses the content editor's own `RichTextField` (Tiptap,
+  bubble menu on selection: H1–H4, bold, italic, underline, code, links, lists,
+  the five palette colours). The body is stored as that same validated JSON
+  (`richTextDocSchema`), never as HTML. The draft saves itself a moment after
+  each change. A live preview beside it is the real email
+  (`newsletterIssueHtml`), drawn in a sandboxed frame.
+- **Rendering.** `richDocHtml` (`emails/html.ts`) turns the doc into email-safe
+  HTML: inline styles, every text escaped, only safe links, site-relative links
+  made absolute, and the palette tokens as fixed hex values. `{nombre}` is
+  replaced by each subscriber's first name; without one, the placeholder and
+  the space or comma before it are dropped. A paragraph that is only
+  `[Label](https://…)` becomes a button, as in templates (D-171). The
+  plain-text part is written from the same doc.
+- **Sending.** "Enviarme una prueba" saves and sends the draft to the staff
+  member's own address, marked "[Prueba]". "Enviar a N personas" asks for
+  confirmation, then freezes the draft and copies everyone confirmed at that
+  moment into `newsletter_deliveries`. Each person gets their own email, with
+  their own unsubscribe link in the footer and in a `List-Unsubscribe` header;
+  there is never a shared recipient list.
+- **Why the page drives the send.** The only cron is daily (Vercel Hobby), so the
+  open Hub page asks the server to keep going. Each request claims ten
+  recipients at a time (`for update skip locked`), sends for up to 25 seconds,
+  one email every 0.55 s to stay under the provider's rate limit, and answers
+  with the count. If the page closes, the send pauses and carries on when it is
+  opened again. A claim left by a request that died is taken over after two
+  minutes. The delivery's id is Resend's idempotency key, so a takeover or two
+  open pages never mail anyone twice. Someone who leaves before their turn is
+  skipped. Failed sends are counted and shown; they are not retried
+  automatically.
+- **Audit.** Created, deleted, test sent, send started (with the recipient
+  count) and finished (with the sent, failed and skipped counts). No address
+  appears in any audit row or log line; a delivery row keeps only the
+  subscriber's id, set to null when they leave.
+- **Permission.** `newsletter.manage` covers it (ADMIN, STUDY_MANAGER), like
+  the rest of the list. A separate send key was not added: the people who can
+  export the list could already send to it from another tool.
+- The CSV export stays for anyone who prefers another sending tool.
+
 ## Open questions for researchers
 
 - D-136: the AnumaXR download link and unlock code for messages 24 and 25 —

@@ -245,7 +245,7 @@
       "sendDecline": "Enviar correo de respuesta",
       "sendReminder": "Enviar recordatorio del cuestionario",
       "previewTitle": "Revisar y enviar el correo",
-      "previewHelp": "Así lo recibirá. Puedes cambiar el asunto y el texto si hace falta salirse del guion. Se envía solo a esta persona, y solo al pulsar «Enviar».",
+      "previewHelp": "Así lo recibirá. Puedes cambiar el asunto y el texto si hace falta salirse del guion. Se envía solo a esta persona, y solo al pulsar «Enviar». Una línea como [Texto](https://…) llega como botón.",
       "subjectLabel": "Asunto",
       "bodyLabel": "Mensaje",
       "editedNote": "Texto modificado: se enviará tal cual. El registro guarda la plantilla e indica que se editó, no el texto editado.",
@@ -275,6 +275,11 @@
     }
   },
   "participants": {
+    "application": {
+      "title": "Solicitud",
+      "submitted": "Recibida el {date}",
+      "none": "Esta persona no tiene ninguna solicitud registrada."
+    },
     "subtitle": "Personas registradas en este estudio.",
     "filterLabel": "Filtrar por elegibilidad",
     "all": "Todas",
@@ -1201,7 +1206,12 @@
       "newsletter_subscriber__confirmed": "Suscripción al boletín confirmada",
       "newsletter_subscriber__removed": "Dirección quitada del boletín",
       "newsletter_subscriber__unsubscribed": "Baja del boletín",
-      "participant__unarchived": "Participante recuperado"
+      "participant__unarchived": "Participante recuperado",
+      "newsletter_issue__created": "Boletín creado",
+      "newsletter_issue__deleted": "Borrador de boletín borrado",
+      "newsletter_issue__test_sent": "Prueba de boletín enviada",
+      "newsletter_issue__send_started": "Envío de boletín empezado",
+      "newsletter_issue__sent": "Boletín enviado"
     }
   },
   "logistics": {
@@ -1512,15 +1522,16 @@
     "aboutCohort": "Sobre una cohorte"
   },
   "newsletter": {
-    "subtitle": "Quién se ha suscrito al boletín de Numadelic en numadelic.org/newsletter. Solo se guarda el correo y el idioma. Una dirección entra en la lista cuando la persona la confirma desde el correo que recibe, y al darse de baja se borra.",
+    "subtitle": "Quién se ha suscrito al boletín de Numadelic en numadelic.org/newsletter. Solo se guardan el nombre y apellidos, el correo y el idioma. Una dirección entra en la lista cuando la persona la confirma desde el correo que recibe, y al darse de baja se borra.",
     "tabs": {
       "CONFIRMED": "Confirmados ({count})",
       "PENDING": "Pendientes de confirmar ({count})"
     },
-    "confirmedHelp": "La lista del boletín. Descárgala para enviarlo: cada fila trae el enlace de baja de esa persona, que debe ir en cada boletín.",
+    "confirmedHelp": "La lista del boletín: quien ha confirmado su suscripción. Los envíos llegan a todas estas personas.",
     "pendingHelp": "Han pedido suscribirse pero aún no han pulsado el enlace de confirmación. No reciben nada, y se borran solos a los {days} días.",
     "empty": "No hay nadie en esta lista.",
     "columns": {
+      "name": "Nombre",
       "email": "Correo",
       "locale": "Idioma",
       "source": "Origen",
@@ -1529,7 +1540,8 @@
     },
     "source": {
       "WEB": "Web",
-      "EVALUATION_DECLINE": "Correo «No continúa»"
+      "EVALUATION_DECLINE": "Correo «No continúa»",
+      "HOME": "Página de inicio"
     },
     "export": "Descargar CSV",
     "exporting": "Preparando…",
@@ -1541,7 +1553,72 @@
       "forbidden": "No tienes permiso para gestionar el boletín.",
       "notFound": "Esa dirección ya no está en la lista.",
       "failed": "No se ha podido completar. Inténtalo de nuevo."
-    }
+    },
+    "issues": {
+      "title": "Envíos",
+      "help": "Escribe un boletín y envíalo a las personas confirmadas. Cada correo sale por separado, con el nombre y el enlace de baja de quien lo recibe.",
+      "new": "Nuevo envío",
+      "creating": "Creando…",
+      "empty": "Todavía no hay envíos.",
+      "untitled": "Sin asunto",
+      "status": {
+        "DRAFT": "Borrador",
+        "SENDING": "Enviando",
+        "SENT": "Enviado"
+      },
+      "created": "Creado el {date}",
+      "sentOn": "Enviado el {date} · {count, plural, one {# persona} other {# personas}}",
+      "back": "Volver al boletín",
+      "subject": "Asunto",
+      "subjectPlaceholder": "Por ejemplo: Novedades de diciembre",
+      "preview": "Texto de vista previa",
+      "previewHelp": "Lo que muchas bandejas de entrada muestran junto al asunto. Opcional.",
+      "body": "Contenido",
+      "bodyHelp": "Selecciona texto para darle formato: títulos, negrita, cursiva, listas, enlaces y color. Escribe {placeholder} donde quieras el nombre de cada persona. Un párrafo con solo [Texto del botón](https://…) se envía como botón.",
+      "previewTitle": "Vista previa",
+      "previewSample": "Así lo recibe {name}",
+      "sampleName": "Lucía",
+      "saving": "Guardando…",
+      "saved": "Guardado",
+      "unsaved": "Cambios sin guardar",
+      "saveFailed": "No se ha podido guardar",
+      "sendTest": "Enviarme una prueba",
+      "sendingTest": "Enviando prueba…",
+      "testSent": "Prueba enviada a {email}",
+      "send": "Enviar a {count, plural, one {# persona} other {# personas}}",
+      "sendConfirmTitle": "¿Enviar el boletín ahora?",
+      "sendConfirmBody": "«{subject}» se enviará a {count, plural, one {# persona confirmada} other {# personas confirmadas}}. Una vez empezado, no se puede deshacer ni editar.",
+      "sendConfirm": "Sí, enviar ahora",
+      "starting": "Empezando…",
+      "cancel": "Cancelar",
+      "delete": "Borrar borrador",
+      "deleteConfirm": "¿Borrar? Pulsa otra vez",
+      "deleted": "Borrador borrado",
+      "noRecipients": "Aún no hay nadie confirmado en la lista: no hay a quién enviarlo.",
+      "progressTitle": "Enviando el boletín",
+      "progress": "{sent} de {total} enviados",
+      "progressFailed": "{count, plural, one {# no se ha podido enviar} other {# no se han podido enviar}}",
+      "progressSkipped": "{count, plural, one {# persona se dio de baja antes de su turno} other {# personas se dieron de baja antes de su turno}}",
+      "keepOpen": "Deja esta página abierta hasta que termine. Si la cierras, el envío se pausa y sigue cuando vuelvas a abrirla. Nadie recibe el boletín dos veces.",
+      "paused": "El envío se ha detenido.",
+      "resume": "Seguir enviando",
+      "sentTitle": "Enviado",
+      "sentSummary": "Enviado el {date}: {sent} de {total} correos entregados.",
+      "readOnly": "Un boletín enviado ya no se puede editar.",
+      "errors": {
+        "forbidden": "No tienes permiso para gestionar el boletín.",
+        "notFound": "Ese envío ya no existe.",
+        "notDraft": "Este boletín ya se ha enviado y no se puede cambiar.",
+        "incomplete": "Falta el asunto o el contenido.",
+        "noRecipients": "No hay nadie confirmado en la lista.",
+        "noAppUrl": "Falta la dirección de la aplicación (APP_URL).",
+        "mailNotConfigured": "El correo no está configurado en este entorno.",
+        "mailFailed": "El servicio de correo no ha aceptado el mensaje.",
+        "invalid": "Hay algo en el contenido que no se puede guardar. Revísalo.",
+        "failed": "No se ha podido completar. Inténtalo de nuevo."
+      }
+    },
+    "subscribersTitle": "Suscriptores"
   },
   "inquiries": {
     "subtitle": "Preguntas de la web antes de solicitar participar",

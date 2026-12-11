@@ -10,6 +10,8 @@ import { PaperRail } from "@/components/landing/paper-rail";
 import { StarField } from "@/components/landing/star-field";
 import { StillToggle } from "@/components/landing/still-toggle";
 import { HOME_COPY, HOME_FILM, HOME_PAPERS, HOME_PRESS, HOME_PRESS_LOGOS, HOME_SITES } from "@/content/home";
+import { NEWSLETTER_COPY, NUMADELIC_INSTAGRAM } from "@/content/newsletter";
+import { SubscribeForm } from "./newsletter/newsletter-forms";
 import { LANDING_COPY } from "@/content/landing/copy";
 import { HOME_RETURN, PUBLIC_BASE_PATH } from "@/domain/navigation";
 import { getPublicLocale } from "@/i18n/public-locale";
@@ -47,6 +49,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HomePage() {
   const locale = await getPublicLocale();
   const copy = HOME_COPY[locale];
+  const newsletter = NEWSLETTER_COPY[locale];
   const pressDate = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
   return (
@@ -98,6 +101,23 @@ export default async function HomePage() {
               ))}
             </nav>
           </div>
+        </section>
+
+        {/* The newsletter sign-up (D-172, D-173): the same form and double
+            opt-in as /newsletter, as a slim band between the hero and the film. */}
+        <section className="home__newsletter nl-band" aria-labelledby="home-newsletter-title">
+          <p className="cl-eyebrow">{newsletter.eyebrow}</p>
+          <h2 id="home-newsletter-title" className="nl-band__title">
+            {newsletter.title}
+          </h2>
+          <p className="nl-band__intro">{newsletter.intro}</p>
+          <SubscribeForm copy={newsletter} origin="inicio" />
+          <p className="nl-band__aside">
+            {newsletter.instagram}{" "}
+            <a href={NUMADELIC_INSTAGRAM.url} className="cl-link" target="_blank" rel="noopener noreferrer">
+              {NUMADELIC_INSTAGRAM.handle}
+            </a>
+          </p>
         </section>
 
         <section className="home__film" aria-labelledby="home-film-title">

@@ -31,6 +31,8 @@ export interface MailInput {
   html?: string;
   /** Inline images referenced from `html` as `cid:<content_id>`, e.g. the logo. */
   attachments?: readonly { filename: string; content: string; content_id: string }[];
+  /** Extra message headers, e.g. the newsletter's List-Unsubscribe (D-174). */
+  headers?: Readonly<Record<string, string>>;
 }
 
 const RESEND_URL = "https://api.resend.com/emails";
@@ -116,6 +118,7 @@ export async function sendMail(input: MailInput): Promise<MailResult> {
         ...(input.html ? { html: input.html } : {}),
         ...(input.attachments?.length ? { attachments: input.attachments } : {}),
         ...(input.replyTo ? { reply_to: input.replyTo } : {}),
+        ...(input.headers ? { headers: input.headers } : {}),
       }),
       signal: AbortSignal.timeout(15_000),
     });

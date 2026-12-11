@@ -1,51 +1,101 @@
 "use client";
 
 import { useActionState } from "react";
-import { NEWSLETTER_EMAIL_MAX_LENGTH } from "@/domain/newsletter";
+import { ArrowRight, Check } from "lucide-react";
+import { NEWSLETTER_EMAIL_MAX_LENGTH, NEWSLETTER_NAME_MAX_LENGTH, type NewsletterField } from "@/domain/newsletter";
 import type { NewsletterCopy } from "@/content/newsletter";
+import "@/components/landing/newsletter.css";
 import { confirmAction, subscribeAction, unsubscribeAction, type SubscribeState, type TokenState } from "./actions";
 
-/** The sign-up form (D-167): an email and the consent tick, nothing else. */
+/**
+ * The sign-up form (D-167, D-169), drawn as one slim strip (D-173): name,
+ * surname and email side by side inside a gradient border, the button at the
+ * end, the consent tick on its own line beneath. On a phone the strip folds
+ * into two rows. Labels stay in the markup for screen readers; the
+ * placeholders carry them visually.
+ */
 export function SubscribeForm({ copy, origin }: { copy: NewsletterCopy; origin: string | null }) {
   const [state, action, pending] = useActionState<SubscribeState, FormData>(subscribeAction, { status: "idle" });
 
   if (state.status === "ok") {
     return (
-      <p className="apply__done-text newsletter__done" role="status">
-        {copy.done}
-      </p>
+      <div className="nl-done" role="status">
+        <span className="nl-done__mark" aria-hidden>
+          <Check />
+        </span>
+        <p>{copy.done}</p>
+      </div>
     );
   }
 
-  const emailError = state.status === "invalid" && state.email ? copy.errors[state.email] : null;
-  return (
-    <form action={action} className="apply__form" noValidate>
-      {origin ? <input type="hidden" name="origen" value={origin} /> : null}
-      <div className="apply__field">
-        <label htmlFor="newsletter-email">{copy.email}</label>
+  const errors = state.status === "invalid" ? state.errors : {};
+  const values = state.status === "idle" ? null : state.values;
+  const messages: { id: string; text: string }[] = [];
+  const field = (
+    name: NewsletterField,
+    label: string,
+    type: string,
+    autoComplete: string,
+    maxLength: number,
+  ) => {
+    const code = errors[name];
+    const err = code ? copy.errors[code] : null;
+    if (err) messages.push({ id: `newsletter-${name}-error`, text: `${label}: ${err}` });
+    return (
+      <div className={`nl-field nl-field--${name}`} data-invalid={err ? "" : undefined}>
+        <label htmlFor={`newsletter-${name}`} className="nl-sr">
+          {label}
+        </label>
         <input
-          id="newsletter-email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          maxLength={NEWSLETTER_EMAIL_MAX_LENGTH}
+          id={`newsletter-${name}`}
+          name={name}
+          type={type}
+          autoComplete={autoComplete}
+          maxLength={maxLength}
+          placeholder={label}
+          defaultValue={values?.[name] ?? ""}
           required
-          aria-invalid={emailError ? true : undefined}
-          aria-describedby={emailError ? "newsletter-email-error" : undefined}
+          aria-invalid={err ? true : undefined}
+          aria-describedby={err ? `newsletter-${name}-error` : undefined}
         />
-        {emailError ? (
-          <p id="newsletter-email-error" className="apply__error">
-            {emailError}
-          </p>
-        ) : null}
+      </div>
+    );
+  };
+  const fields = (
+    <>
+      {field("firstName", copy.firstName, "text", "given-name", NEWSLETTER_NAME_MAX_LENGTH)}
+      {field("lastName", copy.lastName, "text", "family-name", NEWSLETTER_NAME_MAX_LENGTH)}
+      {field("email", copy.email, "email", "email", NEWSLETTER_EMAIL_MAX_LENGTH)}
+    </>
+  );
+  if (state.status === "invalid" && state.consent) messages.push({ id: "newsletter-consent-error", text: copy.errors.consent });
+  if (state.status === "unavailable") messages.push({ id: "newsletter-error", text: copy.errors.unavailable });
+  if (state.status === "failed") messages.push({ id: "newsletter-error", text: copy.errors.failed });
+
+  return (
+    <form action={action} className="nl-form" noValidate>
+      {origin ? <input type="hidden" name="origen" value={origin} /> : null}
+      <div className="nl-strip">
+        {fields}
+        <button type="submit" className="nl-submit" disabled={pending}>
+          <span>{pending ? copy.sending : copy.submit}</span>
+          <ArrowRight aria-hidden />
+        </button>
       </div>
       {/* Honeypot, hidden from people and from assistive tech. */}
       <div className="apply__hp" aria-hidden>
         <label htmlFor="newsletter-website">Website</label>
         <input id="newsletter-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
       </div>
-      <div className="apply__check">
-        <input id="newsletter-consent" name="consent" type="checkbox" required />
+      <div className="nl-consent">
+        <input
+          id="newsletter-consent"
+          name="consent"
+          type="checkbox"
+          required
+          defaultChecked={values !== null && !(state.status === "invalid" && state.consent)}
+          aria-invalid={state.status === "invalid" && state.consent ? true : undefined}
+        />
         <label htmlFor="newsletter-consent">
           {copy.consentBefore}{" "}
           <a href="/clearlight/privacidad" className="cl-link" target="_blank" rel="noopener">
@@ -54,12 +104,15 @@ export function SubscribeForm({ copy, origin }: { copy: NewsletterCopy; origin: 
           {copy.consentAfter}
         </label>
       </div>
-      {state.status === "invalid" && state.consent ? <p className="apply__error">{copy.errors.consent}</p> : null}
-      {state.status === "unavailable" ? <p className="apply__error">{copy.errors.unavailable}</p> : null}
-      {state.status === "failed" ? <p className="apply__error">{copy.errors.failed}</p> : null}
-      <button type="submit" className="cl-btn apply__submit" disabled={pending}>
-        {pending ? copy.sending : copy.submit}
-      </button>
+      {messages.length > 0 ? (
+        <ul className="nl-errors" role="alert">
+          {messages.map((m) => (
+            <li key={m.id} id={m.id}>
+              {m.text}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </form>
   );
 }

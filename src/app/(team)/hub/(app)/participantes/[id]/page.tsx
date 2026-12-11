@@ -59,6 +59,10 @@ import {
   EnrollmentForm,
   ScheduleScreeningForm,
 } from "../participant-forms";
+import { getEvaluationTemplates } from "@/services/evaluation-email";
+import { listApplicationCards } from "@/services/recruitment";
+import { ApplicationEvaluationPanel } from "../../solicitudes/application-card";
+import { buildApplicationCardLabels, toReasonOptions } from "../../solicitudes/card-labels";
 import { ArchiveParticipantForm } from "./archive-form";
 import { ParticipantCodeEditor } from "./code-form";
 
@@ -134,6 +138,18 @@ export default async function ParticipantDetailPage({
   const assignableCohorts = canManageCohorts
     ? await listAssignableCohorts(ctx.study.id, { scope: ctx.cohortScope })
     : [];
+
+  // The application card's status and email controls (D-170): the same
+  // permissions, actions and audit as on Solicitudes.
+  const canReadApplications = ctx.permissions.has("applications.read");
+  const canManageApplication = ctx.permissions.has("applications.manage");
+  const [applicationRows, evaluationTemplates, cardLabels] = canReadApplications
+    ? await Promise.all([
+        listApplicationCards(ctx.study.id, { includeContact, participantId: id, limit: 5 }),
+        getEvaluationTemplates(ctx.study.id),
+        buildApplicationCardLabels(),
+      ])
+    : [[], null, null];
 
   const { participant, contact, screenings, consents } = detail;
   const openScreening = screenings.find((s) => s.status === "SCHEDULED");
@@ -305,6 +321,39 @@ export default async function ParticipantDetailPage({
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
+          {/* Application: status and evaluation emails (D-170) --------------- */}
+          {canReadApplications && cardLabels && evaluationTemplates ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("participants.application.title")}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {applicationRows.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{t("participants.application.none")}</p>
+                ) : (
+                  applicationRows.map((row) => (
+                    <ApplicationEvaluationPanel
+                      key={row.id}
+                      row={row}
+                      canManageApplication={canManageApplication}
+                      canManageScreening={canManageScreening}
+                      canSendEmail={canManageApplication && includeContact}
+                      reasons={canManageScreening ? toReasonOptions(reasons) : []}
+                      labels={cardLabels}
+                      timeZone={ctx.study.timezone}
+                      emails={{
+                        continue: evaluationTemplates.continueTemplate,
+                        decline: evaluationTemplates.declineTemplate,
+                        reminder: evaluationTemplates.reminderTemplate,
+                      }}
+                      submittedLabel={t("participants.application.submitted", { date: "{date}" })}
+                    />
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
+
           {/* Screening ------------------------------------------------------ */}
           <Card>
             <CardHeader>

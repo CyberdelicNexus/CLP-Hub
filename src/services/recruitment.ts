@@ -191,10 +191,12 @@ export async function listApplicationCards(
     status?: ApplicationStatus;
     /** Spain / elsewhere / not given (D-153); ignored without includeContact. */
     residence?: ResidenceFilter;
+    /** One participant's applications, for their own page (D-170). */
+    participantId?: string;
     limit?: number;
   },
 ): Promise<ApplicationCardRow[]> {
-  const { includeContact, status, residence, limit = 200 } = options;
+  const { includeContact, status, residence, participantId, limit = 200 } = options;
   const db = getDb();
 
   const rows = await db
@@ -219,6 +221,7 @@ export async function listApplicationCards(
         eq(applications.studyId, studyId),
         status ? eq(applications.status, status) : undefined,
         residence && includeContact ? residenceCondition(residence) : undefined,
+        participantId ? eq(participants.id, participantId) : undefined,
         isNull(participants.archivedAt),
       ),
     )

@@ -88,6 +88,8 @@ describe("what the Hub may send on its own (D-116)", () => {
       "src/services/email-delivery.ts",
       "src/services/inquiries.ts",
       "src/services/mailer.ts",
+      // D-174: newsletter issues, one email per confirmed subscriber, sent by staff.
+      "src/services/newsletter-issues.ts",
       // D-167: the double opt-in link, to the address that just asked for it.
       "src/services/newsletter.ts",
     ]);

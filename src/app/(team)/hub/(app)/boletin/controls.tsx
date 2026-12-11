@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Download, Trash2 } from "lucide-react";
+import { Download, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { exportNewsletterAction, removeSubscriberAction } from "./actions";
+import { createIssueAction } from "./issue-actions";
 
 /** Downloads the confirmed list as CSV (D-167). The export is audited on the server. */
 export function ExportButton({
@@ -76,6 +77,28 @@ export function RemoveButton({
     >
       <Trash2 className="size-3.5" aria-hidden />
       {armed ? labels.confirm : labels.remove}
+    </Button>
+  );
+}
+
+/** Creates a draft issue and opens it (D-174). */
+export function NewIssueButton({ labels }: { labels: { create: string; creating: string; errors: Record<string, string> } }) {
+  const [pending, startTransition] = useTransition();
+  return (
+    <Button
+      size="sm"
+      className="gap-1.5"
+      disabled={pending}
+      onClick={() =>
+        startTransition(async () => {
+          const result = await createIssueAction();
+          // Success redirects; only a refusal comes back.
+          if (result && !result.ok) toast.error(labels.errors[result.error] ?? labels.errors.failed);
+        })
+      }
+    >
+      <Plus className="size-3.5" aria-hidden />
+      {pending ? labels.creating : labels.create}
     </Button>
   );
 }

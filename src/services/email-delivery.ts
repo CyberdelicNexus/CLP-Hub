@@ -4,6 +4,7 @@ import { recordAuditEvent } from "@/audit/record";
 import { getDb } from "@/db/client";
 import { communications, participantContacts, participants, studies } from "@/db/schema";
 import { automaticTemplateProblem } from "@/domain/automation";
+import { buttonsToPlainText } from "@/domain/email-buttons";
 import {
   renderTemplate,
   type CommunicationAudience,
@@ -132,7 +133,8 @@ export async function deliverAutomaticEmail(params: {
     const sent = await sendMail({
       to: [person.email],
       subject,
-      text: rendered.text,
+      // `[Label](https://…)` lines: buttons in the HTML, "Label: url" in the text (D-171).
+      text: buttonsToPlainText(rendered.text),
       html: participantMessage({ subject, body: rendered.text }),
       attachments: [logoAttachment()],
       replyTo: study?.contactEmail ?? undefined,

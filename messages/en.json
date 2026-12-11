@@ -245,7 +245,7 @@
       "sendDecline": "Send reply email",
       "sendReminder": "Send questionnaire reminder",
       "previewTitle": "Review and send the email",
-      "previewHelp": "This is what they will receive. You can change the subject and text if it needs to go off script. It goes only to this person, and only when you press “Send”.",
+      "previewHelp": "This is what they will receive. You can change the subject and text if it needs to go off script. It goes only to this person, and only when you press “Send”. A line like [Text](https://…) arrives as a button.",
       "subjectLabel": "Subject",
       "bodyLabel": "Message",
       "editedNote": "Text changed: it will be sent as it is. The record keeps the template and notes that it was edited, not the edited text.",
@@ -275,6 +275,11 @@
     }
   },
   "participants": {
+    "application": {
+      "title": "Application",
+      "submitted": "Received on {date}",
+      "none": "This person has no application on record."
+    },
     "subtitle": "People registered in this study.",
     "filterLabel": "Filter by eligibility",
     "all": "All",
@@ -1201,7 +1206,12 @@
       "newsletter_subscriber__confirmed": "Newsletter subscription confirmed",
       "newsletter_subscriber__removed": "Address removed from the newsletter",
       "newsletter_subscriber__unsubscribed": "Unsubscribed from the newsletter",
-      "participant__unarchived": "Participant restored"
+      "participant__unarchived": "Participant restored",
+      "newsletter_issue__created": "Newsletter issue created",
+      "newsletter_issue__deleted": "Newsletter draft deleted",
+      "newsletter_issue__test_sent": "Newsletter test sent",
+      "newsletter_issue__send_started": "Newsletter send started",
+      "newsletter_issue__sent": "Newsletter sent"
     }
   },
   "logistics": {
@@ -1512,15 +1522,16 @@
     "aboutCohort": "About a cohort"
   },
   "newsletter": {
-    "subtitle": "Who has subscribed to the Numadelic newsletter at numadelic.org/newsletter. Only the email address and language are kept. An address joins the list once the person confirms it from the email they receive, and it is deleted when they unsubscribe.",
+    "subtitle": "Who has subscribed to the Numadelic newsletter at numadelic.org/newsletter. Only the name and surname, email address and language are kept. An address joins the list once the person confirms it from the email they receive, and it is deleted when they unsubscribe.",
     "tabs": {
       "CONFIRMED": "Confirmed ({count})",
       "PENDING": "Awaiting confirmation ({count})"
     },
-    "confirmedHelp": "The newsletter list. Download it to send the newsletter: each row carries that person's unsubscribe link, which must go in every newsletter.",
+    "confirmedHelp": "The newsletter list: everyone who has confirmed. Issues go to all of them.",
     "pendingHelp": "They asked to subscribe but have not pressed the confirmation link yet. They receive nothing, and are deleted after {days} days.",
     "empty": "Nobody on this list.",
     "columns": {
+      "name": "Name",
       "email": "Email",
       "locale": "Language",
       "source": "Source",
@@ -1529,7 +1540,8 @@
     },
     "source": {
       "WEB": "Website",
-      "EVALUATION_DECLINE": "“No continúa” email"
+      "EVALUATION_DECLINE": "“No continúa” email",
+      "HOME": "Home page"
     },
     "export": "Download CSV",
     "exporting": "Preparing…",
@@ -1541,7 +1553,72 @@
       "forbidden": "You do not have permission to manage the newsletter.",
       "notFound": "That address is no longer on the list.",
       "failed": "That could not be completed. Please try again."
-    }
+    },
+    "issues": {
+      "title": "Issues",
+      "help": "Write a newsletter and send it to the confirmed list. Each email goes out on its own, with the recipient's name and unsubscribe link.",
+      "new": "New issue",
+      "creating": "Creating…",
+      "empty": "No issues yet.",
+      "untitled": "No subject",
+      "status": {
+        "DRAFT": "Draft",
+        "SENDING": "Sending",
+        "SENT": "Sent"
+      },
+      "created": "Created {date}",
+      "sentOn": "Sent {date} · {count, plural, one {# person} other {# people}}",
+      "back": "Back to the newsletter",
+      "subject": "Subject",
+      "subjectPlaceholder": "For example: December news",
+      "preview": "Preview text",
+      "previewHelp": "What many inboxes show next to the subject. Optional.",
+      "body": "Content",
+      "bodyHelp": "Select text to format it: headings, bold, italic, lists, links and colour. Type {placeholder} wherever you want each person's name. A paragraph with only [Button text](https://…) is sent as a button.",
+      "previewTitle": "Preview",
+      "previewSample": "How {name} receives it",
+      "sampleName": "Lucía",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "unsaved": "Unsaved changes",
+      "saveFailed": "Could not save",
+      "sendTest": "Send me a test",
+      "sendingTest": "Sending test…",
+      "testSent": "Test sent to {email}",
+      "send": "Send to {count, plural, one {# person} other {# people}}",
+      "sendConfirmTitle": "Send the newsletter now?",
+      "sendConfirmBody": "“{subject}” will be sent to {count, plural, one {# confirmed person} other {# confirmed people}}. Once started it cannot be undone or edited.",
+      "sendConfirm": "Yes, send now",
+      "starting": "Starting…",
+      "cancel": "Cancel",
+      "delete": "Delete draft",
+      "deleteConfirm": "Delete? Click again",
+      "deleted": "Draft deleted",
+      "noRecipients": "Nobody on the list has confirmed yet: there is no one to send it to.",
+      "progressTitle": "Sending the newsletter",
+      "progress": "{sent} of {total} sent",
+      "progressFailed": "{count, plural, one {# could not be sent} other {# could not be sent}}",
+      "progressSkipped": "{count, plural, one {# person unsubscribed before their turn} other {# people unsubscribed before their turn}}",
+      "keepOpen": "Keep this page open until it finishes. If you close it, sending pauses and resumes when you open it again. Nobody gets the newsletter twice.",
+      "paused": "Sending has stopped.",
+      "resume": "Resume sending",
+      "sentTitle": "Sent",
+      "sentSummary": "Sent {date}: {sent} of {total} emails delivered.",
+      "readOnly": "A sent newsletter can no longer be edited.",
+      "errors": {
+        "forbidden": "You do not have permission to manage the newsletter.",
+        "notFound": "That issue no longer exists.",
+        "notDraft": "This newsletter has already been sent and cannot change.",
+        "incomplete": "The subject or the content is missing.",
+        "noRecipients": "Nobody on the list has confirmed.",
+        "noAppUrl": "The application address (APP_URL) is missing.",
+        "mailNotConfigured": "Email is not configured in this environment.",
+        "mailFailed": "The mail service did not accept the message.",
+        "invalid": "Something in the content cannot be saved. Please check it.",
+        "failed": "Could not complete. Please try again."
+      }
+    },
+    "subscribersTitle": "Subscribers"
   },
   "inquiries": {
     "subtitle": "Questions from the website before applying",

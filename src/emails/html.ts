@@ -18,7 +18,11 @@
  */
 
 import type { InquiryLocale } from "@/domain/inquiry-mail";
+import { parseButtonLine } from "@/domain/email-buttons";
 import { newsletterConfirmCopy, type NewsletterLocale } from "@/domain/newsletter";
+import { absoluteHref, newsletterFooterCopy, paragraphButton } from "@/domain/newsletter-issue";
+import { isSafeHref } from "@/domain/markdown";
+import type { RichTextDoc, RichTextInlineNode, TextColorToken } from "@/domain/rich-text";
 
 /** The landing page's tokens (`src/components/landing/landing.css`). */
 export const EMAIL = {
@@ -93,6 +97,31 @@ export function richText(text: string, color: string = EMAIL.inkSoft): string {
           .map(linkify)
           .join("<br>")}</p>`,
     )
+    .join("");
+}
+
+/**
+ * A template body (D-171): like `richText`, except that a paragraph made only
+ * of `[Label](https://…)` lines is drawn as buttons, one under the other.
+ */
+export function templateText(text: string, color: string = EMAIL.inkSoft): string {
+  return text
+    .trim()
+    .split(/\n\s*\n/)
+    .map((p) => {
+      const lines = p.split("\n");
+      const buttons = lines.map(parseButtonLine);
+      if (buttons.every((b) => b !== null)) {
+        return `<div style="margin:0 0 16px;">${buttons.map((b) => button(b!.url, b!.label)).join("")}</div>`;
+      }
+      return `<p style="margin:0 0 16px;color:${color};font-size:15px;line-height:24px;">${lines
+        .map((line, i) => {
+          const b = buttons[i];
+          // A button line inside running text reads as a plain link.
+          return b ? link(b.url, b.label) : linkify(line);
+        })
+        .join("<br>")}</p>`;
+    })
     .join("");
 }
 
@@ -283,7 +312,7 @@ export function participantMessageHtml(params: {
     preview: params.body.replace(/\s+/g, " ").slice(0, 110),
     eyebrow: "Estudio de investigación",
     logoSrc: params.logoSrc,
-    content: heading(params.subject, 22) + richText(params.body),
+    content: heading(params.subject, 22) + templateText(params.body),
     footer:
       footerLine("Recibes este mensaje porque participas en el estudio Clear Light.") +
       footerLine("Si tienes dudas, responde a este correo y te contestará el equipo.") +
@@ -297,6 +326,7 @@ export function participantMessageHtml(params: {
  */
 export function newsletterConfirmHtml(params: {
   locale: NewsletterLocale;
+  firstName: string;
   url: string;
   logoSrc?: string;
 }): string {
@@ -310,9 +340,109 @@ export function newsletterConfirmHtml(params: {
     logoSrc: params.logoSrc,
     content:
       heading(c.title, 22) +
+      richText(c.greeting(params.firstName)) +
       richText(c.intro) +
       button(params.url, c.button) +
       richText(params.url, EMAIL.muted),
     footer: footerLine(esc(c.ignore)) + footerLine(esc(c.signoff)),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Newsletter issues (D-174)
+// ---------------------------------------------------------------------------
+
+/** The editor's five text colours (`--chart-*` in globals.css), as hex for mail clients. */
+const EMAIL_TEXT_COLOR: Record<TextColorToken, string> = {
+  "chart-1": "#8179df",
+  "chart-2": "#24a5da",
+  "chart-3": "#3fbd9c",
+  "chart-4": "#ee955c",
+  "chart-5": "#e26278",
+};
+
+const HEADING_STYLE: Record<1 | 2 | 3 | 4, { size: number; line: number }> = {
+  1: { size: 26, line: 32 },
+  2: { size: 21, line: 28 },
+  3: { size: 18, line: 25 },
+  4: { size: 16, line: 22 },
+};
+
+function inlineHtml(nodes: readonly RichTextInlineNode[] | undefined, baseUrl: string | null): string {
+  return (nodes ?? [])
+    .map((n) => {
+      if (n.type === "hardBreak") return "<br>";
+      let out = esc(n.text);
+      let href: string | null = null;
+      for (const m of n.marks ?? []) {
+        if (m.type === "bold") out = `<strong style="font-weight:600;color:${EMAIL.ink};">${out}</strong>`;
+        else if (m.type === "italic") out = `<em>${out}</em>`;
+        else if (m.type === "underline") out = `<u>${out}</u>`;
+        else if (m.type === "code")
+          out = `<code style="font-family:Consolas,'Courier New',monospace;font-size:0.92em;background-color:${EMAIL.surfaceSoft};border-radius:4px;padding:1px 5px;">${out}</code>`;
+        else if (m.type === "textColor") out = `<span style="color:${EMAIL_TEXT_COLOR[m.attrs.token]};">${out}</span>`;
+        else if (m.type === "link" && isSafeHref(m.attrs.href)) href = absoluteHref(m.attrs.href, baseUrl);
+      }
+      return href
+        ? `<a href="${esc(href)}" style="color:${EMAIL.accentStrong};text-decoration:underline;">${out}</a>`
+        : out;
+    })
+    .join("");
+}
+
+/**
+ * The content editor's rich text (domain/rich-text.ts) as email HTML: inline
+ * styles only, every text escaped, only safe links. A paragraph that is just
+ * `[Label](https://…)` becomes a button, as in templates (D-171).
+ */
+export function richDocHtml(doc: RichTextDoc, baseUrl: string | null): string {
+  const p = `margin:0 0 16px;color:${EMAIL.inkSoft};font-size:15px;line-height:24px;`;
+  return doc.content
+    .map((b) => {
+      if (b.type === "paragraph") {
+        const btn = paragraphButton(b.content);
+        if (btn) return `<div style="margin:0 0 16px;">${button(btn.url, btn.label)}</div>`;
+        const inner = inlineHtml(b.content, baseUrl);
+        return inner ? `<p style="${p}">${inner}</p>` : `<p style="${p}">&nbsp;</p>`;
+      }
+      if (b.type === "heading") {
+        const h = HEADING_STYLE[b.attrs.level];
+        const tag = `h${Math.min(b.attrs.level + 1, 4)}`;
+        return `<${tag} style="margin:8px 0 12px;color:${EMAIL.ink};font-size:${h.size}px;line-height:${h.line}px;font-weight:600;letter-spacing:-0.015em;font-family:${EMAIL.font};">${inlineHtml(b.content, baseUrl)}</${tag}>`;
+      }
+      const tag = b.type === "orderedList" ? "ol" : "ul";
+      const items = b.content
+        .map((item) => `<li style="margin:0 0 6px;">${inlineHtml(item.content[0].content, baseUrl)}</li>`)
+        .join("");
+      return `<${tag} style="margin:0 0 16px;padding-left:22px;color:${EMAIL.inkSoft};font-size:15px;line-height:24px;">${items}</${tag}>`;
+    })
+    .join("");
+}
+
+/**
+ * One newsletter issue for one subscriber (D-174), under Numadelic's name.
+ * The footer says why it arrived and carries the person's own unsubscribe link.
+ */
+export function newsletterIssueHtml(params: {
+  subject: string;
+  preview: string;
+  doc: RichTextDoc;
+  locale: string;
+  unsubscribeUrl: string;
+  baseUrl: string | null;
+  logoSrc?: string;
+}): string {
+  const f = newsletterFooterCopy(params.locale);
+  return layout({
+    lang: params.locale,
+    title: params.subject,
+    preview: params.preview,
+    eyebrow: f.eyebrow,
+    brand: "Numadelic",
+    logoSrc: params.logoSrc,
+    content: richDocHtml(params.doc, params.baseUrl),
+    footer:
+      footerLine(esc(f.why)) +
+      footerLine(link(params.unsubscribeUrl, f.leave) + (params.baseUrl ? ` · ${link(params.baseUrl, "numadelic.org")}` : "")),
   });
 }

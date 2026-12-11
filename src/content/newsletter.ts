@@ -12,6 +12,8 @@ export interface NewsletterCopy {
   eyebrow: string;
   title: string;
   intro: string;
+  firstName: string;
+  lastName: string;
   email: string;
   consentBefore: string;
   consentLink: string;
@@ -24,6 +26,7 @@ export interface NewsletterCopy {
     required: string;
     tooLong: string;
     invalidEmail: string;
+    invalidName: string;
     consent: string;
     unavailable: string;
     failed: string;
@@ -59,6 +62,8 @@ export const NEWSLETTER_COPY: Record<NewsletterLocale, NewsletterCopy> = {
     title: "Recibe las novedades de Numadelic",
     intro:
       "Te escribiremos de vez en cuando para contarte en qué estamos trabajando: los avances de nuestros estudios, publicaciones y nuevas experiencias. Puedes darte de baja cuando quieras.",
+    firstName: "Nombre",
+    lastName: "Apellidos",
     email: "Correo electrónico",
     consentBefore: "Quiero recibir el boletín de Numadelic por correo electrónico. He leído la",
     consentLink: "política de privacidad",
@@ -68,9 +73,10 @@ export const NEWSLETTER_COPY: Record<NewsletterLocale, NewsletterCopy> = {
     done: "Revisa tu correo: te hemos enviado un enlace para confirmar la suscripción. Si no lo ves en unos minutos, mira en la carpeta de spam.",
     instagram: "También puedes seguirnos en Instagram:",
     errors: {
-      required: "Escribe tu correo electrónico.",
-      tooLong: "El correo es demasiado largo.",
+      required: "Este dato es necesario.",
+      tooLong: "El texto es demasiado largo.",
       invalidEmail: "Revisa el correo electrónico.",
+      invalidName: "Revisa este dato.",
       consent: "Para suscribirte, marca la casilla.",
       unavailable: "Ahora mismo no podemos recibir más suscripciones. Inténtalo de nuevo en un rato.",
       failed: "No hemos podido enviarte el correo de confirmación. Inténtalo de nuevo más tarde.",
@@ -103,6 +109,8 @@ export const NEWSLETTER_COPY: Record<NewsletterLocale, NewsletterCopy> = {
     title: "Get Numadelic's news",
     intro:
       "Now and then we will write to tell you what we are working on: progress on our studies, publications and new experiences. You can unsubscribe whenever you like.",
+    firstName: "First name",
+    lastName: "Surname",
     email: "Email",
     consentBefore: "I want to receive the Numadelic newsletter by email. I have read the",
     consentLink: "privacy policy",
@@ -112,9 +120,10 @@ export const NEWSLETTER_COPY: Record<NewsletterLocale, NewsletterCopy> = {
     done: "Check your inbox: we have sent you a link to confirm your subscription. If you do not see it in a few minutes, look in your spam folder.",
     instagram: "You can also follow us on Instagram:",
     errors: {
-      required: "Enter your email address.",
-      tooLong: "The email address is too long.",
+      required: "This is required.",
+      tooLong: "The text is too long.",
       invalidEmail: "Check the email address.",
+      invalidName: "Check this field.",
       consent: "To subscribe, tick the box.",
       unavailable: "We cannot take more subscriptions right now. Please try again in a while.",
       failed: "We could not send you the confirmation email. Please try again later.",
@@ -147,6 +156,8 @@ export const NEWSLETTER_COPY: Record<NewsletterLocale, NewsletterCopy> = {
     title: "Recibe as novidades de Numadelic",
     intro:
       "Escribirémosche de cando en vez para contarche en que estamos a traballar: os avances dos nosos estudos, publicacións e novas experiencias. Podes darte de baixa cando queiras.",
+    firstName: "Nome",
+    lastName: "Apelidos",
     email: "Correo electrónico",
     consentBefore: "Quero recibir o boletín de Numadelic por correo electrónico. Lin a",
     consentLink: "política de privacidade",
@@ -156,9 +167,10 @@ export const NEWSLETTER_COPY: Record<NewsletterLocale, NewsletterCopy> = {
     done: "Revisa o teu correo: enviámosche unha ligazón para confirmar a subscrición. Se non a ves nuns minutos, mira no cartafol de spam.",
     instagram: "Tamén podes seguirnos en Instagram:",
     errors: {
-      required: "Escribe o teu correo electrónico.",
-      tooLong: "O correo é demasiado longo.",
+      required: "Este dato é necesario.",
+      tooLong: "O texto é demasiado longo.",
       invalidEmail: "Revisa o correo electrónico.",
+      invalidName: "Revisa este dato.",
       consent: "Para subscribirte, marca a caixa.",
       unavailable: "Agora mesmo non podemos recibir máis subscricións. Téntao de novo nun anaco.",
       failed: "Non puidemos enviarche o correo de confirmación. Téntao de novo máis tarde.",

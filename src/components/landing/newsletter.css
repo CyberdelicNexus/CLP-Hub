@@ -1,0 +1,282 @@
+/* ------------------------------------------------------- newsletter strip
+   The sign-up form (D-173), on the home page and on /newsletter: one slim
+   horizontal strip with a gradient border. On hover or focus the border's
+   colours drift and a soft glow comes up behind it; the button's arrow moves
+   along. Below 720px the strip folds into two rows. Motion stops under
+   prefers-reduced-motion; the glow and colours stay. */
+
+.nl-form {
+  --nl-grad: linear-gradient(110deg, #cdb9ff 0%, #a888f6 22%, #dba8ee 44%, #8fb4ff 66%, #cdb9ff 88%, #a888f6 100%);
+  --nl-fill: rgb(7 8 18 / 0.88);
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  max-width: 58rem;
+  margin-inline: auto;
+}
+
+.nl-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.nl-strip {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 5px;
+  border: 1px solid transparent;
+  border-radius: var(--cl-pill, 999px);
+  background:
+    linear-gradient(var(--nl-fill), var(--nl-fill)) padding-box,
+    var(--nl-grad) border-box;
+  background-size: 100% 100%, 300% 100%;
+  background-position: 0 0, 0% 50%;
+  box-shadow: 0 14px 44px rgb(0 0 0 / 0.45);
+  transition:
+    background-position 1.6s var(--cl-ease-presence, ease),
+    box-shadow 0.5s ease,
+    transform 0.5s var(--cl-ease-presence, ease);
+}
+/* The glow: the same gradient, blurred, behind the strip. */
+.nl-strip::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--nl-grad);
+  background-size: 300% 100%;
+  filter: blur(18px);
+  opacity: 0;
+  transition: opacity 0.5s ease, background-position 1.6s var(--cl-ease-presence, ease);
+}
+.nl-strip:hover,
+.nl-strip:focus-within {
+  background-position: 0 0, 100% 50%;
+  box-shadow: 0 18px 54px rgb(0 0 0 / 0.5);
+}
+.nl-strip:hover::before,
+.nl-strip:focus-within::before {
+  opacity: 0.32;
+  background-position: 100% 50%;
+}
+.nl-strip:focus-within { transform: translateY(-1px); }
+
+.nl-field {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.nl-field--email { flex-grow: 1.5; }
+/* The hairline between fields. */
+.nl-field + .nl-field::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 1px;
+  background: var(--cl-line-strong, rgb(212 232 225 / 0.26));
+  transition: opacity 0.3s ease;
+}
+.nl-field:hover::before,
+.nl-field:focus-within::before,
+.nl-field:hover + .nl-field::before,
+.nl-field:focus-within + .nl-field::before { opacity: 0; }
+
+.nl-field input {
+  display: block;
+  width: 100%;
+  height: 2.9rem;
+  padding: 0 1.15rem;
+  border: 0;
+  border-radius: var(--cl-pill, 999px);
+  background: transparent;
+  color: var(--sc-ink, #f2f5ef);
+  font: inherit;
+  font-size: 0.95rem;
+  outline: none;
+  transition: background-color 0.3s ease, box-shadow 0.3s ease;
+}
+.nl-field input::placeholder { color: var(--cl-muted, #879590); opacity: 1; transition: color 0.3s ease; }
+.nl-field input:hover { background-color: rgb(255 255 255 / 0.035); }
+.nl-field input:hover::placeholder { color: var(--sc-ink-soft, #b4bfba); }
+.nl-field input:focus { background-color: rgb(183 156 255 / 0.1); box-shadow: inset 0 0 0 1px rgb(205 185 255 / 0.35); }
+.nl-field[data-invalid] input { background-color: rgb(237 189 124 / 0.08); box-shadow: inset 0 0 0 1px rgb(237 189 124 / 0.55); }
+.nl-field input:-webkit-autofill {
+  -webkit-text-fill-color: var(--sc-ink, #f2f5ef);
+  box-shadow: inset 0 0 0 40px #141327;
+  caret-color: var(--sc-ink, #f2f5ef);
+}
+
+.nl-submit {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.9rem;
+  margin-left: 4px;
+  padding: 0 1.15rem 0 1.4rem;
+  border: 0;
+  border-radius: var(--cl-pill, 999px);
+  background: var(--cl-grad, linear-gradient(120deg, #cdb9ff 0%, #a888f6 48%, #dba8ee 100%));
+  color: var(--sc-accent-ink, #170c30);
+  font: inherit;
+  font-family: var(--cl-font-label, inherit);
+  font-size: 0.92rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: box-shadow 0.4s ease, filter 0.4s ease;
+}
+.nl-submit svg { width: 1rem; height: 1rem; transition: transform 0.45s var(--cl-ease-presence, ease); }
+/* A sheen that crosses the button on hover. */
+.nl-submit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.8s var(--cl-ease-presence, ease);
+}
+.nl-submit:hover { box-shadow: 0 0 1.6rem rgb(183 156 255 / 0.55); filter: saturate(1.15) brightness(1.05); }
+.nl-submit:hover svg { transform: translateX(3px); }
+.nl-submit:hover::after { transform: translateX(120%); }
+.nl-submit:focus-visible { outline: 2px solid var(--cl-accent-strong, #d3c2ff); outline-offset: 3px; }
+.nl-submit:disabled { cursor: progress; filter: saturate(0.6); }
+
+.nl-consent {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.55rem;
+  max-width: 40rem;
+  color: var(--cl-muted, #879590);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: left;
+}
+.nl-consent input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.12rem;
+  accent-color: #a888f6;
+  cursor: pointer;
+}
+.nl-consent input[aria-invalid] { outline: 1px solid var(--cl-caution, #edbd7c); outline-offset: 2px; }
+.nl-consent label { cursor: pointer; }
+
+.nl-errors {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--cl-caution, #edbd7c);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.nl-done {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  max-width: 44rem;
+  margin-inline: auto;
+  padding: 0.85rem 1.4rem 0.85rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: 1.5rem;
+  background:
+    linear-gradient(rgb(7 8 18 / 0.88), rgb(7 8 18 / 0.88)) padding-box,
+    var(--cl-grad, linear-gradient(120deg, #cdb9ff 0%, #a888f6 48%, #dba8ee 100%)) border-box;
+  color: var(--sc-ink-soft, #b4bfba);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  text-align: left;
+}
+.nl-done__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: var(--cl-grad, linear-gradient(120deg, #cdb9ff 0%, #a888f6 48%, #dba8ee 100%));
+  color: var(--sc-accent-ink, #170c30);
+}
+.nl-done__mark svg { width: 1rem; height: 1rem; }
+
+/* The band around the form on the home page and on /newsletter. */
+.nl-band {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  text-align: center;
+}
+.nl-band__title {
+  margin: 0;
+  color: var(--sc-ink, #f2f5ef);
+  font-family: var(--sc-font-display, inherit);
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.nl-band__intro {
+  max-width: 44rem;
+  margin: 0 0 0.9rem;
+  color: var(--sc-ink-soft, #b4bfba);
+  font-size: 0.95rem;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+.nl-band__aside {
+  margin: 0.35rem 0 0;
+  color: var(--cl-muted, #879590);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 720px) {
+  .nl-strip {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 6px;
+    border-radius: 1.6rem;
+  }
+  .nl-field { flex: 1 1 calc(50% - 4px); }
+  .nl-field--email { flex-basis: 100%; }
+  .nl-field + .nl-field::before { display: none; }
+  .nl-field input { background-color: rgb(255 255 255 / 0.035); }
+  .nl-submit { flex-basis: 100%; justify-content: center; margin-left: 0; }
+  .nl-consent { justify-content: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nl-strip,
+  .nl-strip::before,
+  .nl-submit,
+  .nl-submit svg,
+  .nl-submit::after { transition: none; }
+  .nl-strip:focus-within { transform: none; }
+  .nl-submit::after { display: none; }
+}
+
+/* On /newsletter, under the page title. */
+.newsletter__band { margin-top: 1.5rem; }
+.nl-errors li { margin: 0; line-height: 1.45; }

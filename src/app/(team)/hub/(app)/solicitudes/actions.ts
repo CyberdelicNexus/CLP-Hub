@@ -203,6 +203,8 @@ export async function moveApplicationStatus(
 
   revalidatePath(`${TEAM_BASE_PATH}/solicitudes`);
   revalidatePath(`${TEAM_BASE_PATH}/solicitudes/${parsed.data.applicationId}`);
+  // The participant page carries the same controls (D-170).
+  revalidatePath(`${TEAM_BASE_PATH}/participantes`, "layout");
   return { ok: true };
 }
 
@@ -329,7 +331,8 @@ export async function recordEvaluationAction(input: {
   }
 
   revalidatePath(`${TEAM_BASE_PATH}/solicitudes`);
-  revalidatePath(`${TEAM_BASE_PATH}/participantes`);
+  // Every participant page, not only the list: it carries the same controls (D-170).
+  revalidatePath(`${TEAM_BASE_PATH}/participantes`, "layout");
   return { ok: true };
 }
 
@@ -369,5 +372,6 @@ export async function sendEvaluationEmailAction(
   }
 
   revalidatePath(`${TEAM_BASE_PATH}/solicitudes`);
+  revalidatePath(`${TEAM_BASE_PATH}/participantes`, "layout");
   return { ok: true };
 }

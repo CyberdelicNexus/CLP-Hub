@@ -153,15 +153,7 @@ export function ApplicationCard({
 }) {
   const screening = row.screening;
   const scheduled = screening?.status === "SCHEDULED" ? screening : null;
-  // The statuses with an email of their own (D-156, D-168).
-  const emailKind: "continue" | "decline" | "reminder" | null =
-    row.status === "ACCEPTED_FOR_SCREENING"
-      ? "continue"
-      : row.status === "NOT_PURSUED"
-        ? "decline"
-        : row.status === "INCOMPLETE"
-          ? "reminder"
-          : null;
+  const emailKind = emailKindFor(row.status);
   const email = emailKind ? emails[emailKind] : null;
   const glowColor = applicationGlowColor(row.status);
 
@@ -324,6 +316,92 @@ export function ApplicationCard({
         ) : null}
       </div>
     </article>
+  );
+}
+
+/** The statuses with an email of their own (D-156, D-168). */
+function emailKindFor(status: ApplicationStatus): "continue" | "decline" | "reminder" | null {
+  if (status === "ACCEPTED_FOR_SCREENING") return "continue";
+  if (status === "NOT_PURSUED") return "decline";
+  if (status === "INCOMPLETE") return "reminder";
+  return null;
+}
+
+/**
+ * The card's status and email controls on their own, for the participant page
+ * (D-170): the same select, "No continúa" dialog, email preview and editing,
+ * the same server actions and audit, so a person can be managed from either
+ * place.
+ */
+export function ApplicationEvaluationPanel({
+  row,
+  canManageApplication,
+  canManageScreening,
+  canSendEmail,
+  reasons,
+  labels,
+  timeZone,
+  emails,
+  submittedLabel,
+}: {
+  row: ApplicationCardRow;
+  canManageApplication: boolean;
+  canManageScreening: boolean;
+  canSendEmail: boolean;
+  reasons: ReasonOption[];
+  labels: ApplicationCardLabels;
+  timeZone: string;
+  emails: {
+    continue: EvaluationEmailPreview | null;
+    decline: EvaluationEmailPreview | null;
+    reminder: EvaluationEmailPreview | null;
+  };
+  /** "Recibida el {date}", with the placeholder left for this component. */
+  submittedLabel: string;
+}) {
+  const emailKind = emailKindFor(row.status);
+  const email = emailKind ? emails[emailKind] : null;
+  const screening = row.screening;
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <ApplicationStatusBadge status={row.status} label={labels.statusLabels[row.status]} />
+        <span data-numeric className="text-xs text-muted-foreground">
+          {submittedLabel.replace("{date}", formatDate(row.submittedAt, timeZone, false))}
+        </span>
+      </div>
+      {row.status === "NOT_PURSUED" && screening?.reasonLabel ? (
+        <p className="rounded-lg bg-muted/60 px-2.5 py-1.5 text-xs">
+          <span className="text-muted-foreground">{labels.reasonShown} </span>
+          <span className="font-medium">{screening.reasonLabel}</span>
+          {screening.reasonNote ? <span className="text-muted-foreground"> · {screening.reasonNote}</span> : null}
+        </p>
+      ) : null}
+      <div className="grid gap-2 sm:max-w-sm">
+        {canManageApplication ? (
+          <EvaluationSelect
+            applicationId={row.id}
+            code={row.participantCode}
+            status={row.status}
+            labels={labels}
+            reasons={reasons}
+            canRecordResult={canManageScreening}
+          />
+        ) : null}
+        {emailKind && canSendEmail ? (
+          <EvaluationEmailButton
+            applicationId={row.id}
+            kind={emailKind}
+            preview={email}
+            firstName={firstNameOf(row.fullName)}
+            sentAt={row.evaluationEmailSentAt}
+            hasEmail={row.hasEmail}
+            labels={labels}
+            timeZone={timeZone}
+          />
+        ) : null}
+      </div>
+    </div>
   );
 }
 
