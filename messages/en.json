@@ -234,7 +234,7 @@
       "other": "Which one? (one line, no detailed clinical information)",
       "otherPlaceholder": "Give the reason",
       "confirm": "Save “Does not continue”",
-      "noReasons": "No reasons are configured for this study.",
+      "noReasons": "This study has no \"No continúa\" reasons configured yet, and it cannot be recorded without one. Nothing was saved: ask whoever runs the Hub to add them.",
       "recorded": "Saved",
       "reasonShown": "Reason:",
       "reasonRequiredHere": "For “Does not continue”, use the card's dropdown: it asks for the reason."

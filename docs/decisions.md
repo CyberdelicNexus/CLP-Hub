@@ -6620,6 +6620,26 @@ the already-dark email alone.
   that an email was opened. Whether a client strips `radial-gradient` and
   shows a plain black square is to be checked on the team's phones.
 
+## D-165 · 2026-12-11 · "No continúa" without reasons, and where replies go
+
+Joana's first test of the evaluation flow found two problems.
+
+- **"No continúa" was a dead end.** The CLP study had no reasons configured
+  (`scripts/seed-evaluation.ts` had never run there; only DEMO had any), so the
+  dialog said only that, with no button, and nothing was recorded. A reason
+  stays required (D-155). The dialog now says that nothing was saved and who
+  can add reasons, and has a close button. The six reasons were added to CLP
+  with the new `--reasons-only` flag, which leaves the email wording alone:
+  Joana's final wording of m01 and m02, and the WhatsApp drafts m26 and m27,
+  still wait for the script's full run.
+- **Replies went to the founder.** Hand-sent evaluation emails carry the
+  study's "Buzón del equipo" (`studies.contact_email`) as Reply-To, as that
+  setting's help text says; CLP's held the founder's university address. It
+  is now `info@numadelic.org`, the address the emails name, set through
+  `updateStudySettings` so it carries its audit row. No code changed: the
+  team can change it in Configuración. The same mailbox also receives the
+  notice of each new Consultas question.
+
 ## Open questions for researchers
 
 - D-136: the AnumaXR download link and unlock code for messages 24 and 25 —

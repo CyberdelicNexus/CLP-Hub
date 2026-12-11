@@ -3,7 +3,7 @@
  * D-158). Run once, after migration 0036, through the Hub's own services, so
  * every change carries its usual audit row attributed to --actor.
  *
- *   npx tsx --conditions=react-server scripts/seed-evaluation.ts --actor=<staff email> [--dry-run]
+ *   npx tsx --conditions=react-server scripts/seed-evaluation.ts --actor=<staff email> [--dry-run] [--reasons-only]
  *
  * What it does, each step skipped when already done:
  *
@@ -16,6 +16,9 @@
  *    already using it, no longer offered). Listed in the dry run.
  * 3. Two WhatsApp reminders for the control group's questionnaires
  *    (m26, m27), drafts for the team to review.
+ *
+ * `--reasons-only` does step 2 alone (2026-12-11: CLP had no reasons, so
+ * "No continúa" could not be recorded, while the wording waits for review).
  *
  * Not done here: the arms' code letters (P, C) and each cohort's number. Set
  * them in Configuración → Grupos and in each cohort's "Editar".
@@ -42,6 +45,7 @@ const REASONS = [
 
 async function main() {
   const dryRun = process.argv.includes("--dry-run");
+  const reasonsOnly = process.argv.includes("--reasons-only");
   const actorEmail = arg("actor");
   if (!actorEmail) throw new Error("Pass --actor=<email of the staff member this is recorded as>.");
 
@@ -78,7 +82,7 @@ async function main() {
     return new Map(rows.map((m) => [m.key, m]));
   };
   let byKey = await loadTemplates();
-  for (const key of ["m01-evaluacion-positiva", "m02-evaluacion-negativa"]) {
+  if (!reasonsOnly) for (const key of ["m01-evaluacion-positiva", "m02-evaluacion-negativa"]) {
     const next = MESSAGE_TEMPLATES.find((m) => m.key === key)!;
     const current = byKey.get(key);
     const problem = validateTemplateBody(next.bodyEs, "PARTICIPANT");
@@ -102,7 +106,7 @@ async function main() {
       }
     } else console.log(`${key}: unchanged`);
   }
-  if (!dryRun) {
+  if (!dryRun && !reasonsOnly) {
     byKey = await loadTemplates();
     await evaluation.setEvaluationTemplates({
       ...base,
@@ -110,7 +114,7 @@ async function main() {
       declineTemplateId: byKey.get("m02-evaluacion-negativa")?.id ?? null,
     });
   }
-  console.log("evaluation emails: m01 for Continúa, m02 for No continúa");
+  if (!reasonsOnly) console.log("evaluation emails: m01 for Continúa, m02 for No continúa");
 
   // 2 · The reasons.
   const keep = new Set<string>(REASONS.map((r) => r.code));
@@ -148,7 +152,7 @@ async function main() {
   }
 
   // 3 · The control group's reminders.
-  for (const m of CONTROL_REMINDERS) {
+  for (const m of reasonsOnly ? [] : CONTROL_REMINDERS) {
     if (byKey.has(m.key)) {
       console.log(`${m.key}: already there`);
       continue;

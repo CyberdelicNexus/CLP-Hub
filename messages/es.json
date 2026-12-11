@@ -234,7 +234,7 @@
       "other": "¿Cuál? (una línea, sin información clínica detallada)",
       "otherPlaceholder": "Indica el motivo",
       "confirm": "Guardar «No continúa»",
-      "noReasons": "No hay motivos configurados para este estudio.",
+      "noReasons": "Este estudio aún no tiene motivos de «No continúa» configurados, y sin motivo no se puede registrar. No se ha guardado nada: pide a quien administra el Hub que los añada.",
       "recorded": "Guardado",
       "reasonShown": "Motivo:",
       "reasonRequiredHere": "Para «No continúa», usa el desplegable de la tarjeta: pide el motivo."

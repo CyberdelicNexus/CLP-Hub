@@ -425,7 +425,16 @@ function DeclineDialog({
         </DialogHeader>
         <p className="text-xs leading-relaxed text-muted-foreground">{labels.decline.boundary}</p>
         {reasons.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{labels.decline.noReasons}</p>
+          // A reason is required (D-155), so with none configured nothing can be
+          // recorded: say so and give a way out rather than a dead end (D-165).
+          <div className="space-y-3">
+            <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm">{labels.decline.noReasons}</p>
+            <div className="flex justify-end">
+              <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+                {labels.decline.cancel}
+              </Button>
+            </div>
+          </div>
         ) : (
           <form
             className="space-y-3"
