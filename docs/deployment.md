@@ -84,6 +84,18 @@ schedules it once a day at 07:00 UTC (09:00 in Madrid in summer, 08:00 in
 winter), because Vercel's Hobby plan allows only daily cron jobs. On Pro,
 `*/15 * * * *` works and emails go out within a quarter of an hour.
 
+**Every 15 minutes through GitHub Actions (D-176).**
+`.github/workflows/process-scheduled-actions.yml` calls the same endpoint every
+15 minutes with `Authorization: Bearer $CRON_SECRET`, so a planned email goes
+out close to its time instead of the next morning. Add a repository secret
+`CRON_SECRET` (GitHub → Settings → Secrets and variables → Actions) with
+**the same value as in Vercel**, and optionally a variable `HUB_URL` if the
+Hub is not at https://numadelic.org. GitHub may start a scheduled run a few
+minutes late. The daily Vercel cron stays as a backstop: overlapping runs are
+safe because each action is claimed before it is sent. The repository is
+public, so the workflow prints only the HTTP status. "Run workflow" on the
+Actions tab runs it on demand.
+
 Set `CRON_SECRET` (16+ characters) in Vercel: Vercel sends it as
 `Authorization: Bearer` on its GET. Without it the endpoint answers 503 to
 everything, so an unconfigured deployment is closed rather than open

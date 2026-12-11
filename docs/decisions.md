@@ -6792,10 +6792,14 @@ on `/newsletter`.
 
 - `SubscribeForm` is now one pill (`.nl-strip`, `components/landing/newsletter.css`,
   imported by the form itself): name, surname and email side by side with
-  hairlines between them, and the button at the end. The border is the site's
-  violet-to-pink gradient (padding-box over border-box). On hover or focus its
-  colours drift across, a blurred copy of the gradient glows behind it, and a
-  field gets a soft tint. The button's arrow moves along and a sheen crosses it.
+  hairlines between them, and the button at the end. The inside is dark and
+  see-through. The border is the site's violet-to-pink gradient, drawn as a
+  masked 1px ring (not the padding-box trick, whose see-through fill let the
+  gradient tint the inside). On hover or focus **only the border** lights up:
+  its colours drift and outward box-shadows glow around it. The fields never
+  get a fill (founder, same day: "it should not glow in the inside"). The
+  placeholder brightens on hover, and the caret marks the field in use. The
+  button's arrow moves along and a sheen crosses it.
   Under 720px the strip folds into two rows (name and surname, then email and a
   full-width button). Motion stops under `prefers-reduced-motion`.
 - Labels are still in the markup, visually hidden; the placeholders carry them
@@ -6852,6 +6856,48 @@ an email, with rich text like the content editor.
   the rest of the list. A separate send key was not added: the people who can
   export the list could already send to it from another tool.
 - The CSV export stays for anyone who prefers another sending tool.
+
+## D-175 · 2026-12-11 · Cohort status is a dropdown
+
+The founder found it unnecessary to move a cohort through its statuses one at a
+time, and asked for a dropdown that clearly looks like one and stands out.
+
+- The status badge and the "Pasar a …" button are replaced by one control
+  (`CohortStatusMenu`, `cohortes/cohort-forms.tsx`). The button shows the
+  current status with its colour dot and a chevron. It has the brand gradient
+  as its edge and glows on hover, on focus and while open. The menu lists the
+  whole lifecycle in order, with the current status ticked.
+- **Forward only, still.** Any later status can be chosen directly; the
+  service already allowed that (`canTransitionCohort` is "any later step"), and
+  only the UI offered one step. Earlier statuses are listed but greyed out as
+  "Ya pasado". Going back stays closed, as before: moving a cohort back would
+  rewrite the history that sessions and attendance depend on. If the team needs
+  it, `canTransitionCohort` is the one place to change.
+- The size check (D-033) is unchanged. A move to a size-checked status with the
+  cohort outside its bounds asks for a reason, which goes on the audit row;
+  "Cancelar" backs out. Without `cohorts.manage` the status is a plain badge.
+
+## D-176 · 2026-12-11 · The processor runs every 15 minutes, from GitHub Actions
+
+The founder planned control-group emails a few minutes ahead for a test
+participant and received nothing. Nothing was broken. The plan had been
+activated at 14:00 UTC for emails dated 14:07–14:09. Activation sends only what
+is already due, and the next processor run was the daily Vercel cron at 07:00
+UTC the following morning (Vercel Hobby allows only daily crons).
+
+- `.github/workflows/process-scheduled-actions.yml` calls
+  `/api/internal/process-scheduled-actions` every 15 minutes with the same
+  `CRON_SECRET` bearer the Vercel cron uses. This needs one repository secret
+  with the same value as in Vercel. Chosen over Vercel Pro (about $20/month) by
+  the founder.
+- The Vercel daily cron stays as a backstop. Two overlapping runs are safe:
+  automatic actions and planned messages are claimed before sending, and the
+  mail provider's idempotency keys stop a second send.
+- The repository is public, so the workflow log is public: it prints only the
+  HTTP status. The response (counts and study codes) is never shown.
+- The plan's help and the activation confirmation now say emails go out "up to
+  a quarter of an hour" after their time. GitHub can start a scheduled run a
+  few minutes late; for exact timing, a paid scheduler is the next step.
 
 ## Open questions for researchers
 

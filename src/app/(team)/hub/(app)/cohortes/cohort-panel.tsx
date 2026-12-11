@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { ArmBadge } from "@/components/team/arm-badge";
 import { CohortOccupancy } from "@/components/team/cohort-occupancy";
 import { publicPathFor } from "@/domain/content";
-import { assessCohortSize, nextCohortStatus, sizeIsCheckedAt } from "@/domain/cohort";
+import { COHORT_STATUSES, assessCohortSize, canTransitionCohort, nextCohortStatus, sizeIsCheckedAt } from "@/domain/cohort";
 import { TASK_PRIORITIES } from "@/domain/automation";
 import { TEAM_BASE_PATH } from "@/domain/navigation";
 import {
@@ -30,7 +30,7 @@ import { listTasks } from "@/services/automation";
 import { listConsentScopes, listParticipants, listPhysicalConsents } from "@/services/participant-ops";
 import {
   AddMemberForm,
-  AdvanceCohortForm,
+  CohortStatusMenu,
   ArchiveCohortForm,
   AssignStaffForm,
   DeleteCohortForm,
@@ -221,7 +221,6 @@ export async function CohortPanel({ ctx, cohortId }: { ctx: StudyContext; cohort
     minSize: cohort.minSize,
     maxSize: cohort.maxSize,
   });
-  const next = nextCohortStatus(cohort.status);
 
   const errors = {
     forbidden: t("common.noAccess"),
@@ -259,6 +258,8 @@ export async function CohortPanel({ ctx, cohortId }: { ctx: StudyContext; cohort
   const nextStage = currentStageIndex === -1 ? (stages[0] ?? null) : (stages[currentStageIndex + 1] ?? null);
 
   const blocked = size.verdict === "UNDER" || size.verdict === "OVER";
+  // The size warning shows when the very next step is one the size is checked at.
+  const next = nextCohortStatus(cohort.status);
 
   return (
     <div className="space-y-4">
@@ -288,27 +289,36 @@ export async function CohortPanel({ ctx, cohortId }: { ctx: StudyContext; cohort
             ) : null}
           </div>
 
-          {/* Status badge and the "next status" action sit side by side
-              (2026-09-19 request: "the status button should be next to the
-              status badge") — this replaces the full-width lifecycle card
-              that used to live further down the page. */}
+          {/* The status is its own control (D-175): a dropdown of the whole
+              lifecycle, so a cohort can skip ahead several steps at once.
+              Without cohorts.manage it is a plain badge. */}
           <div className="flex flex-wrap items-center gap-2">
             {arm ? <ArmBadge name={arm.nameEs} position={armPosition} className="text-sm" /> : null}
-            <StatusBadge tone={cohortTone(cohort.status)}>{t(`cohorts.status.${cohort.status}`)}</StatusBadge>
             {canManage ? (
-              <AdvanceCohortForm
+              <CohortStatusMenu
                 cohortId={cohort.id}
-                next={next ? { value: next, label: t(`cohorts.advanceTo.${next}`) } : null}
+                current={cohort.status}
+                options={COHORT_STATUSES.map((status) => ({
+                  value: status,
+                  label: t(`cohorts.status.${status}`),
+                  tone: cohortTone(status),
+                  selectable: canTransitionCohort(cohort.status, status),
+                }))}
                 labels={{
                   ...base,
-                  terminal: t("cohorts.lifecycleEnd"),
+                  trigger: t("cohorts.statusMenu.trigger"),
+                  menuTitle: t("cohorts.statusMenu.title"),
+                  passed: t("cohorts.statusMenu.passed"),
                   confirmUnder: t("cohorts.size.confirmUnder", { members: size.members, min: size.minSize ?? 0 }),
                   confirmOver: t("cohorts.size.confirmOver", { members: size.members, max: size.maxSize ?? 0 }),
                   overrideReason: t("cohorts.size.overrideReason"),
                   confirmSubmit: t("cohorts.size.confirmSubmit"),
+                  cancel: t("common.cancel"),
                 }}
               />
-            ) : null}
+            ) : (
+              <StatusBadge tone={cohortTone(cohort.status)}>{t(`cohorts.status.${cohort.status}`)}</StatusBadge>
+            )}
           </div>
         </div>
 

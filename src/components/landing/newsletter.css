@@ -1,13 +1,12 @@
 /* ------------------------------------------------------- newsletter strip
    The sign-up form (D-173), on the home page and on /newsletter: one slim
-   horizontal strip with a gradient border. On hover or focus the border's
-   colours drift and a soft glow comes up behind it; the button's arrow moves
-   along. Below 720px the strip folds into two rows. Motion stops under
+   horizontal strip with a gradient border. On hover or focus only the border
+   lights up: its colours drift and a glow spreads outward from it, while the
+   inside stays dark and see-through (D-173); the button's arrow moves along. Below 720px the strip folds into two rows. Motion stops under
    prefers-reduced-motion; the glow and colours stay. */
 
 .nl-form {
   --nl-grad: linear-gradient(110deg, #cdb9ff 0%, #a888f6 22%, #dba8ee 44%, #8fb4ff 66%, #cdb9ff 88%, #a888f6 100%);
-  --nl-fill: rgb(7 8 18 / 0.88);
   display: grid;
   justify-items: center;
   gap: 0.9rem;
@@ -34,44 +33,41 @@
   display: flex;
   align-items: center;
   width: 100%;
-  padding: 5px;
-  border: 1px solid transparent;
+  padding: 6px;
   border-radius: var(--cl-pill, 999px);
-  background:
-    linear-gradient(var(--nl-fill), var(--nl-fill)) padding-box,
-    var(--nl-grad) border-box;
-  background-size: 100% 100%, 300% 100%;
-  background-position: 0 0, 0% 50%;
+  /* Dark and see-through: the page shows faintly behind, nothing else does. */
+  background: rgb(5 6 14 / 0.55);
   box-shadow: 0 14px 44px rgb(0 0 0 / 0.45);
-  transition:
-    background-position 1.6s var(--cl-ease-presence, ease),
-    box-shadow 0.5s ease,
-    transform 0.5s var(--cl-ease-presence, ease);
+  transition: box-shadow 0.5s ease;
 }
-/* The glow: the same gradient, blurred, behind the strip. */
+/* The gradient border: a 1px ring cut out with a mask, so no colour reaches
+   the inside. Its colours drift on hover or focus. */
 .nl-strip::before {
   content: "";
   position: absolute;
-  inset: -2px;
+  inset: 0;
   z-index: -1;
+  padding: 1px;
   border-radius: inherit;
   background: var(--nl-grad);
   background-size: 300% 100%;
-  filter: blur(18px);
-  opacity: 0;
-  transition: opacity 0.5s ease, background-position 1.6s var(--cl-ease-presence, ease);
+  background-position: 0% 50%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  transition: background-position 1.6s var(--cl-ease-presence, ease);
 }
+/* The glow: box-shadows drawn outward from the border, never inset. */
 .nl-strip:hover,
 .nl-strip:focus-within {
-  background-position: 0 0, 100% 50%;
-  box-shadow: 0 18px 54px rgb(0 0 0 / 0.5);
+  box-shadow:
+    0 0 14px rgb(183 156 255 / 0.45),
+    0 0 34px rgb(219 168 238 / 0.18),
+    0 14px 44px rgb(0 0 0 / 0.45);
 }
 .nl-strip:hover::before,
-.nl-strip:focus-within::before {
-  opacity: 0.32;
-  background-position: 100% 50%;
-}
-.nl-strip:focus-within { transform: translateY(-1px); }
+.nl-strip:focus-within::before { background-position: 100% 50%; }
 
 .nl-field {
   position: relative;
@@ -90,10 +86,6 @@
   background: var(--cl-line-strong, rgb(212 232 225 / 0.26));
   transition: opacity 0.3s ease;
 }
-.nl-field:hover::before,
-.nl-field:focus-within::before,
-.nl-field:hover + .nl-field::before,
-.nl-field:focus-within + .nl-field::before { opacity: 0; }
 
 .nl-field input {
   display: block;
@@ -107,16 +99,18 @@
   font: inherit;
   font-size: 0.95rem;
   outline: none;
-  transition: background-color 0.3s ease, box-shadow 0.3s ease;
+  caret-color: var(--cl-accent-strong, #d3c2ff);
 }
 .nl-field input::placeholder { color: var(--cl-muted, #879590); opacity: 1; transition: color 0.3s ease; }
-.nl-field input:hover { background-color: rgb(255 255 255 / 0.035); }
+/* No fill on hover or focus: the placeholder brightens on hover and fades
+   while typing, the caret marks the field in use. */
 .nl-field input:hover::placeholder { color: var(--sc-ink-soft, #b4bfba); }
-.nl-field input:focus { background-color: rgb(183 156 255 / 0.1); box-shadow: inset 0 0 0 1px rgb(205 185 255 / 0.35); }
-.nl-field[data-invalid] input { background-color: rgb(237 189 124 / 0.08); box-shadow: inset 0 0 0 1px rgb(237 189 124 / 0.55); }
+.nl-field input:focus::placeholder { color: rgb(135 149 144 / 0.55); }
+.nl-field[data-invalid] input { box-shadow: inset 0 0 0 1px rgb(237 189 124 / 0.55); }
+.nl-field[data-invalid] input::placeholder { color: var(--cl-caution, #edbd7c); }
 .nl-field input:-webkit-autofill {
   -webkit-text-fill-color: var(--sc-ink, #f2f5ef);
-  box-shadow: inset 0 0 0 40px #141327;
+  box-shadow: inset 0 0 0 40px #07080f;
   caret-color: var(--sc-ink, #f2f5ef);
 }
 
@@ -262,7 +256,7 @@
   .nl-field { flex: 1 1 calc(50% - 4px); }
   .nl-field--email { flex-basis: 100%; }
   .nl-field + .nl-field::before { display: none; }
-  .nl-field input { background-color: rgb(255 255 255 / 0.035); }
+  .nl-field input { box-shadow: inset 0 0 0 1px var(--cl-line, rgb(212 232 225 / 0.14)); }
   .nl-submit { flex-basis: 100%; justify-content: center; margin-left: 0; }
   .nl-consent { justify-content: flex-start; }
 }
@@ -273,7 +267,6 @@
   .nl-submit,
   .nl-submit svg,
   .nl-submit::after { transition: none; }
-  .nl-strip:focus-within { transform: none; }
   .nl-submit::after { display: none; }
 }
 

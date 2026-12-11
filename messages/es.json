@@ -450,7 +450,7 @@
   "cohorts": {
     "plan": {
       "title": "Plan de comunicación",
-      "help": "Este grupo no tiene sesiones: recibe los cuestionarios en tres momentos. Pon fecha y hora a cada mensaje. Una vez activados los correos automáticos, los que pueden salir solos se envían a esa hora, uno por persona; el resto queda como recordatorio con el texto listo para copiar.",
+      "help": "Este grupo no tiene sesiones: recibe los cuestionarios en tres momentos. Pon fecha y hora a cada mensaje. Una vez activados los correos automáticos, los que pueden salir solos se envían a esa hora (con hasta un cuarto de hora de margen), uno por persona; el resto queda como recordatorio con el texto listo para copiar.",
       "followedDates": "Fechas de {code}",
       "notPaired": "Sin cohorte emparejada: para ver aquí las fechas de sus sesiones, elige en «Editar» qué calendario sigue esta cohorte. El plan funciona igual sin ello.",
       "noFollowedDates": "La cohorte que sigue todavía no tiene sesiones programadas.",
@@ -660,7 +660,7 @@
       "deactivate": "Desactivar",
       "activatedOn": "Correos automáticos activados el {date} por {by}",
       "confirmTitle": "¿Activar los correos automáticos?",
-      "confirmBody": "Se enviarán {emails} correos programados a las {members} personas de la cohorte, cada uno en su fecha. Si alguna fecha ya ha pasado, ese correo sale ahora. Los mensajes de WhatsApp siguen siendo para copiar y enviar a mano.",
+      "confirmBody": "Se enviarán {emails} correos programados a las {members} personas de la cohorte, cada uno en su fecha (con hasta un cuarto de hora de margen). Si alguna fecha ya ha pasado, ese correo sale ahora. Los mensajes de WhatsApp siguen siendo para copiar y enviar a mano.",
       "confirm": "Activar",
       "track": "Seguir quién responde",
       "reminderTemplate": "Recordatorio por WhatsApp:",
@@ -679,6 +679,11 @@
       "noReminder": "Sin plantilla de recordatorio",
       "summary": "{responded} respondido · {pending} pendiente · {none} sin respuesta",
       "noMembers": "Aún no hay personas en esta cohorte."
+    },
+    "statusMenu": {
+      "trigger": "Estado de la cohorte: cambiar",
+      "title": "Cambiar el estado a",
+      "passed": "Ya pasado"
     }
   },
   "sessions": {

@@ -1,0 +1,42 @@
+# Runs the Hub's processor every 15 minutes (D-176), so planned and automatic
+# emails go out close to their time. Vercel Hobby only allows a daily cron
+# (vercel.json, kept as a backstop); overlapping runs are safe because the
+# processor claims each action before sending it.
+#
+# Needs one repository secret, CRON_SECRET, with the same value as in Vercel.
+# Optional repository variable HUB_URL (default https://numadelic.org).
+#
+# The repository is public, so this log is too: it prints the HTTP status
+# only, never the response body.
+name: Process scheduled actions
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: process-scheduled-actions
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the processor
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          HUB_URL: ${{ vars.HUB_URL || 'https://numadelic.org' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::The CRON_SECRET repository secret is not set."
+            exit 1
+          fi
+          status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 240 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$HUB_URL/api/internal/process-scheduled-actions")
+          echo "Processor answered HTTP $status"
+          test "$status" = "200"

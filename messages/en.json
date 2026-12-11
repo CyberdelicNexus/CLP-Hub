@@ -450,7 +450,7 @@
   "cohorts": {
     "plan": {
       "title": "Communication plan",
-      "help": "This group has no sessions: it receives the questionnaires at three moments. Give each message a date and time. Once automatic emails are switched on, those that can go out on their own are sent at that time, one per person; the rest stay as reminders with the text ready to copy.",
+      "help": "This group has no sessions: it receives the questionnaires at three moments. Give each message a date and time. Once automatic emails are switched on, those that can go out on their own are sent at that time (up to a quarter of an hour later), one per person; the rest stay as reminders with the text ready to copy.",
       "followedDates": "Dates of {code}",
       "notPaired": "Not paired: to see its session dates here, choose in \"Edit\" which calendar this cohort follows. The plan works the same without it.",
       "noFollowedDates": "The followed cohort has no sessions scheduled yet.",
@@ -660,7 +660,7 @@
       "deactivate": "Switch off",
       "activatedOn": "Automatic emails switched on on {date} by {by}",
       "confirmTitle": "Activate the automatic emails?",
-      "confirmBody": "{emails} planned emails will be sent to the {members} people in the cohort, each on its date. If a date has already passed, that email goes out now. WhatsApp messages are still copied and sent by hand.",
+      "confirmBody": "{emails} planned emails will be sent to the {members} people in the cohort, each on its date (up to a quarter of an hour later). If a date has already passed, that email goes out now. WhatsApp messages are still copied and sent by hand.",
       "confirm": "Activate",
       "track": "Follow up who answers",
       "reminderTemplate": "WhatsApp reminder:",
@@ -679,6 +679,11 @@
       "noReminder": "No reminder template",
       "summary": "{responded} responded · {pending} pending · {none} no response",
       "noMembers": "No one is in this cohort yet."
+    },
+    "statusMenu": {
+      "trigger": "Cohort status: change",
+      "title": "Change status to",
+      "passed": "Already passed"
     }
   },
   "sessions": {

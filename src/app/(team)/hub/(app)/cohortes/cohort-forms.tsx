@@ -1,7 +1,17 @@
 "use client";
 
-import { useActionState } from "react";
-import { Archive, ArchiveRestore, X } from "lucide-react";
+import { useActionState, useState, useTransition } from "react";
+import { Archive, ArchiveRestore, Check, ChevronDown, X } from "lucide-react";
+import type { StatusTone } from "@/components/status-badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { CohortStatus } from "@/domain/cohort";
 import { Button } from "@/components/ui/button";
 import { useCloseOnSuccess } from "@/components/team/closing-dialog";
 import { Input } from "@/components/ui/input";
@@ -171,7 +181,7 @@ export function CreateCohortForm({
  * Edit a cohort's own configuration. Same fields and shape as
  * `CreateCohortForm`, pre-filled and pointed at `updateCohortAction` instead —
  * status and programme stage are not here, because each moves through its own
- * action with its own rules (`AdvanceCohortForm`, the timeline's stage buttons).
+ * action with its own rules (`CohortStatusMenu`, the timeline's stage buttons).
  */
 export function EditCohortForm({
   cohort,
@@ -393,40 +403,102 @@ export function DeleteCohortForm({
 }
 
 /**
- * Advance a cohort's lifecycle.
- *
- * The size rule bites here (D-033). When the server refuses, it hands back the
- * counts and this form turns into a confirmation: the same button, plus a
- * required one-line reason that lands on the audit row. It is a speed bump, not
- * a wall — the humans decide whether a cohort of five runs, and the record then
- * says they decided it.
+ * The cohort's status as one dropdown (D-175): the current status is the
+ * button, and the menu lists the whole lifecycle in order. Any later status
+ * can be picked directly, skipping the ones between; earlier ones are shown
+ * but cannot be chosen, because the lifecycle runs forward only
+ * (`canTransitionCohort`). A move the cohort's size questions asks for a
+ * reason first, as before (D-033).
  */
-export function AdvanceCohortForm({
+export function CohortStatusMenu({
   cohortId,
-  next,
+  current,
+  options,
   labels,
 }: {
   cohortId: string;
-  next: { value: string; label: string } | null;
+  current: CohortStatus;
+  options: { value: CohortStatus; label: string; tone: StatusTone; selectable: boolean }[];
   labels: Labels & {
-    terminal: string;
+    trigger: string;
+    menuTitle: string;
+    passed: string;
     confirmUnder: string;
     confirmOver: string;
     overrideReason: string;
     confirmSubmit: string;
+    cancel: string;
   };
 }) {
   const [state, action, pending] = useActionState(advanceCohortAction, initial);
-  if (!next) return <p className="text-sm text-muted-foreground">{labels.terminal}</p>;
+  const [target, setTarget] = useState<CohortStatus | null>(null);
+  const [, startTransition] = useTransition();
+  const currentOption = options.find((o) => o.value === current);
+  const blocked = target !== null && (state.error === "sizeUnder" || state.error === "sizeOver");
 
-  const blocked = state.error === "sizeUnder" || state.error === "sizeOver";
+  const choose = (status: CohortStatus) => {
+    setTarget(status);
+    const form = new FormData();
+    form.set("cohortId", cohortId);
+    form.set("status", status);
+    startTransition(() => action(form));
+  };
 
   return (
-    <form action={action} className="space-y-2">
-      <input type="hidden" name="cohortId" value={cohortId} />
+    <div className="space-y-2">
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          disabled={pending}
+          aria-label={labels.trigger}
+          className={cn(
+            "group relative inline-flex h-9 items-center gap-2 rounded-lg pr-2.5 pl-3 text-sm font-medium",
+            // A gradient edge (padding-box over border-box) that glows on hover,
+            // focus and while the menu is open: this is the cohort's main control.
+            "border border-transparent [background:linear-gradient(var(--card),var(--card))_padding-box,var(--gradient-brand)_border-box]",
+            "shadow-[0_0_0_0_transparent] transition-[box-shadow] duration-300",
+            "hover:shadow-[0_0_14px_-2px_color-mix(in_oklch,var(--chart-1)_55%,transparent)]",
+            "focus-visible:shadow-[0_0_14px_-2px_color-mix(in_oklch,var(--chart-1)_55%,transparent)] focus-visible:outline-none",
+            "data-popup-open:shadow-[0_0_16px_-2px_color-mix(in_oklch,var(--chart-1)_65%,transparent)]",
+            "disabled:opacity-70",
+          )}
+        >
+          <span className={cn("size-2 rounded-full", DOT_CLASS[currentOption?.tone ?? "neutral"])} aria-hidden />
+          <span>{pending ? labels.submitting : (currentOption?.label ?? current)}</span>
+          <ChevronDown
+            className="size-4 text-muted-foreground transition-transform duration-200 group-data-popup-open:rotate-180"
+            aria-hidden
+          />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{labels.menuTitle}</DropdownMenuLabel>
+            {options.map((o) => {
+              const isCurrent = o.value === current;
+              return (
+                <DropdownMenuItem
+                  key={o.value}
+                  disabled={!o.selectable}
+                  onClick={() => (o.selectable ? choose(o.value) : undefined)}
+                  className="gap-2 py-1.5"
+                >
+                  <span className={cn("size-2 shrink-0 rounded-full", DOT_CLASS[o.tone])} aria-hidden />
+                  <span className={cn("flex-1", isCurrent && "font-semibold")}>{o.label}</span>
+                  {isCurrent ? (
+                    <Check className="size-4 text-primary" aria-hidden />
+                  ) : !o.selectable ? (
+                    <span className="text-[11px] text-muted-foreground">{labels.passed}</span>
+                  ) : null}
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       {blocked ? (
-        <div className="space-y-2 rounded-xl bg-surface-peach p-3 text-surface-peach-ink">
+        <form action={action} className="max-w-xs space-y-2 rounded-xl bg-surface-peach p-3 text-surface-peach-ink">
+          <input type="hidden" name="cohortId" value={cohortId} />
+          <input type="hidden" name="status" value={target ?? ""} />
           <p role="alert" className="text-xs leading-relaxed">
             {state.error === "sizeUnder" ? labels.confirmUnder : labels.confirmOver}
           </p>
@@ -434,34 +506,31 @@ export function AdvanceCohortForm({
             <Label htmlFor={`override-${cohortId}`} className="text-xs">
               {labels.overrideReason}
             </Label>
-            <Input
-              id={`override-${cohortId}`}
-              name="overrideReason"
-              required
-              maxLength={280}
-              className="bg-card"
-            />
+            <Input id={`override-${cohortId}`} name="overrideReason" required maxLength={280} className="bg-card" />
           </div>
-        </div>
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" className="rounded-lg" disabled={pending}>
+              {pending ? labels.submitting : labels.confirmSubmit}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" className="rounded-lg" onClick={() => setTarget(null)}>
+              {labels.cancel}
+            </Button>
+          </div>
+        </form>
+      ) : target !== null ? (
+        <ErrorLine state={state} errors={labels.errors} />
       ) : null}
-
-      <Button
-        type="submit"
-        name="status"
-        value={next.value}
-        variant={blocked ? "default" : "outline"}
-        size="sm"
-        className="rounded-lg"
-        disabled={pending}
-      >
-        {pending ? labels.submitting : blocked ? labels.confirmSubmit : next.label}
-      </Button>
-
-      {/* The size refusal is rendered above with its own form, not as a plain error. */}
-      {blocked ? null : <ErrorLine state={state} errors={labels.errors} />}
-    </form>
+    </div>
   );
 }
+
+const DOT_CLASS: Record<StatusTone, string> = {
+  neutral: "bg-muted-foreground/60",
+  success: "bg-[var(--status-success-fg)]",
+  warning: "bg-[var(--status-warning-fg)]",
+  critical: "bg-[var(--status-critical-fg)]",
+  info: "bg-[var(--status-info-fg)]",
+};
 
 /**
  * Move a participant to a different cohort as one action.
