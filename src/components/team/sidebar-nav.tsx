@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   ListChecks,
   MessageCircleQuestionMark,
+  Newspaper,
   MessageSquare,
   Package,
   Settings,
@@ -57,6 +58,7 @@ const ICONS: Record<string, LucideIcon> = {
   // Public questions (D-088). Not Inbox (Solicitudes) or MessageSquare: a
   // question mark tells it apart from applications at a glance.
   inquiries: MessageCircleQuestionMark,
+  newsletter: Newspaper,
   tasks: ListChecks,
   alerts: Bell,
   team: UserCog,

@@ -47,7 +47,11 @@ export function ApplicationsKanban({
   canManageScreening: boolean;
   reasons: ReasonOption[];
   cardLabels: ApplicationCardLabels;
-  emails: { continue: EvaluationEmailPreview | null; decline: EvaluationEmailPreview | null };
+  emails: {
+    continue: EvaluationEmailPreview | null;
+    decline: EvaluationEmailPreview | null;
+    reminder: EvaluationEmailPreview | null;
+  };
   canSendEmail: boolean;
 }) {
   const columns: KanbanColumnDef[] = APPLICATION_STATUSES.map((s) => ({

@@ -2,7 +2,15 @@ import "server-only";
 import { getEnv } from "@/config/env";
 import { PUBLIC_BASE_PATH } from "@/domain/navigation";
 import type { InquiryLocale } from "@/domain/inquiry-mail";
-import { LOGO_CID, applicationNoticeHtml, inquiryReplyHtml, participantMessageHtml, staffNoticeHtml } from "./html";
+import type { NewsletterLocale } from "@/domain/newsletter";
+import {
+  LOGO_CID,
+  applicationNoticeHtml,
+  inquiryReplyHtml,
+  newsletterConfirmHtml,
+  participantMessageHtml,
+  staffNoticeHtml,
+} from "./html";
 import { LOGO_PNG_BASE64 } from "./logo";
 
 /**
@@ -42,4 +50,8 @@ export function inquiryReply(params: { locale: InquiryLocale; reply: string; que
 
 export function participantMessage(params: { subject: string; body: string }): string {
   return participantMessageHtml({ ...params, siteUrl: siteUrl() });
+}
+
+export function newsletterConfirm(params: { locale: NewsletterLocale; url: string }): string {
+  return newsletterConfirmHtml(params);
 }

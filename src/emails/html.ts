@@ -18,6 +18,7 @@
  */
 
 import type { InquiryLocale } from "@/domain/inquiry-mail";
+import { newsletterConfirmCopy, type NewsletterLocale } from "@/domain/newsletter";
 
 /** The landing page's tokens (`src/components/landing/landing.css`). */
 export const EMAIL = {
@@ -125,6 +126,8 @@ export function layout(params: {
   content: string;
   footer: string;
   logoSrc?: string;
+  /** The name beside the logo: the study's, or Numadelic's for the newsletter (D-167). */
+  brand?: string;
 }): string {
   const logoSrc = params.logoSrc ?? `cid:${LOGO_CID}`;
   // Pads the preview so the inbox does not pull body text in after it.
@@ -148,7 +151,7 @@ export function layout(params: {
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
 <td style="width:56px;vertical-align:middle;">${logoMark(logoSrc)}</td>
 <td style="vertical-align:middle;">
-<p style="margin:0;color:${EMAIL.ink};font-size:17px;line-height:22px;font-weight:600;letter-spacing:-0.01em;">Clear Light</p>
+<p style="margin:0;color:${EMAIL.ink};font-size:17px;line-height:22px;font-weight:600;letter-spacing:-0.01em;">${esc(params.brand ?? "Clear Light")}</p>
 <p style="margin:2px 0 0;color:${EMAIL.accentStrong};font-size:11px;line-height:14px;letter-spacing:0.12em;text-transform:uppercase;">${esc(params.eyebrow)}</p>
 </td></tr></table>
 </td></tr>
@@ -285,5 +288,31 @@ export function participantMessageHtml(params: {
       footerLine("Recibes este mensaje porque participas en el estudio Clear Light.") +
       footerLine("Si tienes dudas, responde a este correo y te contestará el equipo.") +
       (params.siteUrl ? footerLine(link(params.siteUrl, "Información del estudio")) : ""),
+  });
+}
+
+/**
+ * The newsletter's double opt-in email (D-167), in the visitor's language and
+ * under Numadelic's name. The link is the only way onto the list.
+ */
+export function newsletterConfirmHtml(params: {
+  locale: NewsletterLocale;
+  url: string;
+  logoSrc?: string;
+}): string {
+  const c = newsletterConfirmCopy(params.locale);
+  return layout({
+    lang: params.locale,
+    title: c.subject,
+    preview: c.intro,
+    eyebrow: c.eyebrow,
+    brand: "Numadelic",
+    logoSrc: params.logoSrc,
+    content:
+      heading(c.title, 22) +
+      richText(c.intro) +
+      button(params.url, c.button) +
+      richText(params.url, EMAIL.muted),
+    footer: footerLine(esc(c.ignore)) + footerLine(esc(c.signoff)),
   });
 }

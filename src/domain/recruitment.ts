@@ -275,3 +275,18 @@ export function nextCohortMemberNumber(codes: readonly string[], prefix: string,
 export function isValidParticipantCode(code: string): boolean {
   return PARTICIPANT_CODE_PATTERN.test(code);
 }
+
+/**
+ * Which configured evaluation email an application's status calls for
+ * (D-156, D-168): Continúa, No continúa, or Incompleta's questionnaire
+ * reminder. Undefined: this status has no email; null: it has one, not chosen.
+ */
+export function evaluationTemplateFor(
+  status: string,
+  ids: { continueId: string | null | undefined; declineId: string | null | undefined; reminderId: string | null | undefined },
+): string | null | undefined {
+  if (status === "ACCEPTED_FOR_SCREENING") return ids.continueId ?? null;
+  if (status === "NOT_PURSUED") return ids.declineId ?? null;
+  if (status === "INCOMPLETE") return ids.reminderId ?? null;
+  return undefined;
+}

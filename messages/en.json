@@ -37,6 +37,7 @@
     "content": "Content",
     "tasks": "Tasks",
     "inquiries": "Inquiries",
+    "newsletter": "Newsletter",
     "alerts": "Alerts",
     "team": "Team",
     "settings": "Settings"
@@ -242,6 +243,7 @@
     "email": {
       "sendContinue": "Send welcome email",
       "sendDecline": "Send reply email",
+      "sendReminder": "Send questionnaire reminder",
       "previewTitle": "Review and send the email",
       "previewHelp": "This is what they will receive. You can change the subject and text if it needs to go off script. It goes only to this person, and only when you press “Send”.",
       "subjectLabel": "Subject",
@@ -1195,6 +1197,10 @@
       "study_arm__code_prefix_changed": "Group code letter changed",
       "study_arm__message_plan_changed": "Group message plan changed",
       "participant__archived": "Participant archived",
+      "newsletter__exported": "Newsletter list downloaded",
+      "newsletter_subscriber__confirmed": "Newsletter subscription confirmed",
+      "newsletter_subscriber__removed": "Address removed from the newsletter",
+      "newsletter_subscriber__unsubscribed": "Unsubscribed from the newsletter",
       "participant__unarchived": "Participant restored"
     }
   },
@@ -1505,6 +1511,38 @@
     "aboutParticipant": "About a participant",
     "aboutCohort": "About a cohort"
   },
+  "newsletter": {
+    "subtitle": "Who has subscribed to the Numadelic newsletter at numadelic.org/newsletter. Only the email address and language are kept. An address joins the list once the person confirms it from the email they receive, and it is deleted when they unsubscribe.",
+    "tabs": {
+      "CONFIRMED": "Confirmed ({count})",
+      "PENDING": "Awaiting confirmation ({count})"
+    },
+    "confirmedHelp": "The newsletter list. Download it to send the newsletter: each row carries that person's unsubscribe link, which must go in every newsletter.",
+    "pendingHelp": "They asked to subscribe but have not pressed the confirmation link yet. They receive nothing, and are deleted after {days} days.",
+    "empty": "Nobody on this list.",
+    "columns": {
+      "email": "Email",
+      "locale": "Language",
+      "source": "Source",
+      "confirmed": "Confirmed",
+      "requested": "Requested"
+    },
+    "source": {
+      "WEB": "Website",
+      "EVALUATION_DECLINE": "“No continúa” email"
+    },
+    "export": "Download CSV",
+    "exporting": "Preparing…",
+    "exported": "List downloaded",
+    "remove": "Remove",
+    "removeConfirm": "Remove? Press again",
+    "removed": "Address deleted from the list",
+    "errors": {
+      "forbidden": "You do not have permission to manage the newsletter.",
+      "notFound": "That address is no longer on the list.",
+      "failed": "That could not be completed. Please try again."
+    }
+  },
   "inquiries": {
     "subtitle": "Questions from the website before applying",
     "tabs": {
@@ -1726,8 +1764,9 @@
       "title": "Evaluation emails",
       "continue": "Email for “Continues”",
       "decline": "Email for “Does not continue”",
+      "reminder": "Email for “Incomplete” (questionnaire missing)",
       "none": "None",
-      "help": "Sent only when someone presses “Send email” on the application card. Lists email templates to one person that use only name, code or cohort."
+      "help": "Sent only when someone presses the email button on the application card. Lists email templates to one person that use only name, code or cohort."
     }
   },
   "program": {

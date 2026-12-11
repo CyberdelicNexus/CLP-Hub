@@ -70,8 +70,32 @@ export const EVALUATION_DECLINE_BODY = lines(
   "Sabemos que vivir con una enfermedad puede ser un camino muy duro, y que es natural sentir tristeza, miedo u otras emociones difíciles. La ayuda psicológica puede ser un apoyo muy valioso, por lo que te animamos a buscarla si sientes que la necesitas, o a comentarlo con tu médico de cabecera.",
   "Si en algún momento te sientes desbordado/a y necesitas hablar con alguien, puedes llamar al 717 003 717. Y si esos sentimientos se vuelven muy intensos o aparecen pensamientos de hacerte daño, puedes llamar al 024. Ambos teléfonos son gratuitos, confidenciales y están disponibles las 24 horas del día.",
   "Si tienes cualquier pregunta, aquí estamos.",
+  // The founder's addition (D-167): Instagram and the newsletter, which a
+  // person signs up to themselves (double opt-in); nobody is added to it.
+  "Y si quieres seguir de cerca nuestro trabajo, te esperamos en Instagram como @numadelic:\nhttps://www.instagram.com/numadelic",
+  "También puedes apuntarte a nuestro boletín para recibir nuestras novedades:\nhttps://numadelic.org/newsletter?origen=rechazo",
   "Un abrazo,\n\nEl equipo de Clear Light",
 );
+
+/**
+ * "Incompleta": the Qualtrics questionnaire is missing (Joana, 2026-12-11,
+ * D-168). The link is the study's own `screening_url`, written into the
+ * template when it is seeded: templates only fill in name, code and cohort.
+ * The subject is the Hub's wording; Joana's message had none.
+ */
+export const EVALUATION_REMINDER = {
+  key: "m28-cuestionario-pendiente",
+  nameEs: "Clear Light: completa tu solicitud",
+  body: (questionnaireUrl: string) =>
+    lines(
+      "Hola {{nombre}},",
+      "Muchas gracias por tu interés en Clear Light. Hemos recibido tu solicitud para participar en este proyecto de investigación y nos alegra mucho que quieras formar parte de él.",
+      `Para poder valorar tu solicitud, necesitamos que respondas a un breve cuestionario. Solo te llevará unos minutos:\n${questionnaireUrl}`,
+      "Responderlo no te compromete a participar; simplemente nos ayuda a conocerte un poco mejor y a saber si el estudio encaja con tu situación.",
+      "Si tienes cualquier duda, puedes escribirnos o llamarnos al +34 694 26 92 23.",
+      "Un saludo muy cordial,\n\nEl equipo de Clear Light",
+    ),
+} as const;
 
 /**
  * The control group's WhatsApp reminders for an unanswered questionnaire

@@ -44,6 +44,8 @@ export const studies = pgTable("studies", {
    */
   evaluationContinueTemplateId: uuid("evaluation_continue_template_id"),
   evaluationDeclineTemplateId: uuid("evaluation_decline_template_id"),
+  /** D-168: "Incompleta", the Qualtrics questionnaire still missing (migration 0040). */
+  evaluationReminderTemplateId: uuid("evaluation_reminder_template_id"),
   recruitmentStart: date("recruitment_start"),
   recruitmentEnd: date("recruitment_end"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

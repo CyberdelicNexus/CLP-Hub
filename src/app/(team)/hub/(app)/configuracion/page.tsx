@@ -427,6 +427,7 @@ export default async function SettingsPage() {
           <EvaluationTemplatesForm
             continueTemplateId={study.evaluationContinueTemplateId}
             declineTemplateId={study.evaluationDeclineTemplateId}
+            reminderTemplateId={study.evaluationReminderTemplateId}
             options={templates
               .filter((tpl) => !automaticTemplateProblem(tpl))
               .map((tpl) => ({ id: tpl.id, label: tpl.nameEs }))}
@@ -434,6 +435,7 @@ export default async function SettingsPage() {
               ...labels,
               continueLabel: t("settings.evaluationEmails.continue"),
               declineLabel: t("settings.evaluationEmails.decline"),
+              reminderLabel: t("settings.evaluationEmails.reminder"),
               none: t("settings.evaluationEmails.none"),
               help: t("settings.evaluationEmails.help"),
               saved: t("settings.saved"),

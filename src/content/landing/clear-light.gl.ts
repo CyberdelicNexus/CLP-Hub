@@ -378,7 +378,9 @@ export const LANDING_GL: LandingCopy = {
       privacyAfter: " e acepto que o equipo do estudo garde estes datos para contactar comigo.",
       submit: "Continuar ao cuestionario",
       sending: "Gardando…",
-      done: "Grazas, gardamos os teus datos. Agora continúa co cuestionario.",
+      done: "Os teus datos están gardados. Agora falta o cuestionario: compléchao aquí debaixo para rematar a túa solicitude.",
+      opening: "Os teus datos están gardados. Abrindo o cuestionario para rematar a túa solicitude…",
+      openingLink: "Se non se abre, preme aquí",
       matchNote: "No cuestionario, escribe o teu nome, o teu correo e o teu teléfono igual que aquí: así o equipo poderá relacionar as dúas solicitudes.",
       errors: {
         required: "Este dato é necesario.",

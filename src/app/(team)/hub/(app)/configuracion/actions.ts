@@ -764,6 +764,7 @@ export async function setArmMessagePlanAction(
 const evaluationTemplatesSchema = z.object({
   continueTemplateId: z.union([z.literal(""), z.string().uuid()]),
   declineTemplateId: z.union([z.literal(""), z.string().uuid()]),
+  reminderTemplateId: z.union([z.literal(""), z.string().uuid()]),
 });
 
 /** Which email "Continúa" and "No continúa" send when someone presses the button (D-156). */
@@ -777,6 +778,7 @@ export async function setEvaluationTemplatesAction(
   const parsed = evaluationTemplatesSchema.safeParse({
     continueTemplateId: formData.get("continueTemplateId") ?? "",
     declineTemplateId: formData.get("declineTemplateId") ?? "",
+    reminderTemplateId: formData.get("reminderTemplateId") ?? "",
   });
   if (!parsed.success) return { error: "invalid" };
 
@@ -787,6 +789,7 @@ export async function setEvaluationTemplatesAction(
       actorId: ctx.session.userId,
       continueTemplateId: parsed.data.continueTemplateId || null,
       declineTemplateId: parsed.data.declineTemplateId || null,
+      reminderTemplateId: parsed.data.reminderTemplateId || null,
     });
   } catch (err) {
     if (err instanceof EvaluationEmailRefused) return { error: "automaticTemplate" };

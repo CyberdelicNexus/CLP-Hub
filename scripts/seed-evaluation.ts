@@ -7,9 +7,11 @@
  *
  * What it does, each step skipped when already done:
  *
- * 1. Joana's wording for the two evaluation emails, m01 ("Continúa") and m02
- *    ("No continúa"), and both chosen in Configuración → Correos de la
- *    evaluación. Nothing is sent: the card's "Enviar correo" button does that,
+ * 1. Joana's wording for the evaluation emails, m01 ("Continúa"), m02
+ *    ("No continúa", with the founder's Instagram and newsletter lines, D-167)
+ *    and m28 ("Incompleta": answer the questionnaire, D-168, with the study's
+ *    own screening_url as its link), all chosen in Configuración → Correos de
+ *    la evaluación. Nothing is sent: the card's "Enviar correo" button does that,
  *    one person at a time, when someone presses it.
  * 2. Joana's six "No continúa" reasons, with "Otros" asking which. Any other
  *    reason that applied to "No elegible" is retired (kept for the records
@@ -56,11 +58,11 @@ async function main() {
   const comms = await import("@/services/communications");
   const ops = await import("@/services/participant-ops");
   const evaluation = await import("@/services/evaluation-email");
-  const { MESSAGE_TEMPLATES, CONTROL_REMINDERS } = await import("./session-materials/messages");
+  const { MESSAGE_TEMPLATES, CONTROL_REMINDERS, EVALUATION_REMINDER } = await import("./session-materials/messages");
 
   const db = getDb();
   const [study] = await db
-    .select({ id: schema.studies.id })
+    .select({ id: schema.studies.id, screeningUrl: schema.studies.screeningUrl })
     .from(schema.studies)
     .where(eq(schema.studies.code, "CLP"))
     .limit(1);
@@ -82,8 +84,20 @@ async function main() {
     return new Map(rows.map((m) => [m.key, m]));
   };
   let byKey = await loadTemplates();
-  if (!reasonsOnly) for (const key of ["m01-evaluacion-positiva", "m02-evaluacion-negativa"]) {
-    const next = MESSAGE_TEMPLATES.find((m) => m.key === key)!;
+  if (!reasonsOnly && !study.screeningUrl) {
+    throw new Error("CLP has no screening URL (Configuración): the questionnaire reminder needs it as its link.");
+  }
+  const evaluationTemplates = [
+    ...MESSAGE_TEMPLATES.filter((m) => m.key === "m01-evaluacion-positiva" || m.key === "m02-evaluacion-negativa"),
+    {
+      key: EVALUATION_REMINDER.key,
+      stage: "INFO_REQUEST" as const,
+      nameEs: EVALUATION_REMINDER.nameEs,
+      bodyEs: EVALUATION_REMINDER.body(study.screeningUrl ?? ""),
+    },
+  ];
+  if (!reasonsOnly) for (const next of evaluationTemplates) {
+    const key = next.key;
     const current = byKey.get(key);
     const problem = validateTemplateBody(next.bodyEs, "PARTICIPANT");
     if (problem) throw new Error(`${key}: ${problem}`);
@@ -112,9 +126,10 @@ async function main() {
       ...base,
       continueTemplateId: byKey.get("m01-evaluacion-positiva")?.id ?? null,
       declineTemplateId: byKey.get("m02-evaluacion-negativa")?.id ?? null,
+      reminderTemplateId: byKey.get(EVALUATION_REMINDER.key)?.id ?? null,
     });
   }
-  if (!reasonsOnly) console.log("evaluation emails: m01 for Continúa, m02 for No continúa");
+  if (!reasonsOnly) console.log("evaluation emails: m01 for Continúa, m02 for No continúa, m28 for Incompleta");
 
   // 2 · The reasons.
   const keep = new Set<string>(REASONS.map((r) => r.code));

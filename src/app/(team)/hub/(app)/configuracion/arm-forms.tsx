@@ -138,18 +138,27 @@ export function ArmMessagePlanForm({
 export function EvaluationTemplatesForm({
   continueTemplateId,
   declineTemplateId,
+  reminderTemplateId,
   options,
   labels,
 }: {
   continueTemplateId: string | null;
   declineTemplateId: string | null;
+  reminderTemplateId: string | null;
   options: { id: string; label: string }[];
-  labels: SettingsLabels & { continueLabel: string; declineLabel: string; none: string; help: string; saved: string };
+  labels: SettingsLabels & {
+    continueLabel: string;
+    declineLabel: string;
+    reminderLabel: string;
+    none: string;
+    help: string;
+    saved: string;
+  };
 }) {
   const [state, action, pending] = useActionState(setEvaluationTemplatesAction, initial);
   const select = "h-9 w-full rounded-lg border border-input bg-card px-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
   return (
-    <form action={action} className="grid gap-3 sm:grid-cols-2">
+    <form action={action} className="grid gap-3 sm:grid-cols-3">
       <div className="space-y-1.5">
         <Label htmlFor="continueTemplateId">{labels.continueLabel}</Label>
         <select id="continueTemplateId" name="continueTemplateId" defaultValue={continueTemplateId ?? ""} className={select}>
@@ -172,8 +181,19 @@ export function EvaluationTemplatesForm({
           ))}
         </select>
       </div>
-      <p className="text-xs text-muted-foreground sm:col-span-2">{labels.help}</p>
-      <div className="flex items-center gap-2 sm:col-span-2">
+      <div className="space-y-1.5">
+        <Label htmlFor="reminderTemplateId">{labels.reminderLabel}</Label>
+        <select id="reminderTemplateId" name="reminderTemplateId" defaultValue={reminderTemplateId ?? ""} className={select}>
+          <option value="">{labels.none}</option>
+          {options.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p className="text-xs text-muted-foreground sm:col-span-3">{labels.help}</p>
+      <div className="flex items-center gap-2 sm:col-span-3">
         <Button type="submit" size="sm" className="rounded-lg" disabled={pending}>
           {pending ? labels.submitting : labels.submit}
         </Button>

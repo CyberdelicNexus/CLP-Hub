@@ -76,6 +76,14 @@ export const PERMISSIONS = [
    */
   "inquiries.manage",
 
+  // Numadelic newsletter (D-167)
+  /**
+   * See, export and remove the newsletter list. The list is Numadelic's, not
+   * a study's: holding this in any study shows the whole list. Email addresses
+   * only, of people who asked to be on it.
+   */
+  "newsletter.manage",
+
   // Research
   "exports.research",
 ] as const;
@@ -123,6 +131,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     "tasks.manage",
     "alerts.read",
     "inquiries.manage",
+    "newsletter.manage",
   ],
 
   // Facilitators see their cohorts and sessions and limited operational

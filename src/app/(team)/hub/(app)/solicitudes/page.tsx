@@ -85,6 +85,7 @@ export default async function ApplicationsPage({
   const emails = {
     continue: evaluationTemplates.continueTemplate,
     decline: evaluationTemplates.declineTemplate,
+    reminder: evaluationTemplates.reminderTemplate,
   };
 
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
@@ -150,6 +151,7 @@ export default async function ApplicationsPage({
     email: {
       sendContinue: t("applications.email.sendContinue"),
       sendDecline: t("applications.email.sendDecline"),
+      sendReminder: t("applications.email.sendReminder"),
       previewTitle: t("applications.email.previewTitle"),
       previewHelp: t("applications.email.previewHelp"),
       subjectLabel: t("applications.email.subjectLabel"),

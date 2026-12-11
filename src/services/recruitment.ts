@@ -26,6 +26,7 @@ import type { ScreeningStatus } from "@/domain/screening";
 import type { ResidenceFilter } from "@/domain/residence";
 import {
   canTransitionApplication,
+  evaluationTemplateFor,
   formatInterestCode,
   formatParticipantCode,
   normalizeEmail,
@@ -261,11 +262,14 @@ export async function listApplicationCards(
     .select({
       continueId: studies.evaluationContinueTemplateId,
       declineId: studies.evaluationDeclineTemplateId,
+      reminderId: studies.evaluationReminderTemplateId,
     })
     .from(studies)
     .where(eq(studies.id, studyId))
     .limit(1);
-  const templateIds = [study?.continueId, study?.declineId].filter((v): v is string => Boolean(v));
+  const templateIds = [study?.continueId, study?.declineId, study?.reminderId].filter((v): v is string =>
+    Boolean(v),
+  );
   const sent = new Map<string, Date>();
   if (ids.length && templateIds.length) {
     const sentRows = await db
@@ -285,8 +289,7 @@ export async function listApplicationCards(
   }
 
   return rows.map((r) => {
-    const templateId =
-      r.status === "ACCEPTED_FOR_SCREENING" ? study?.continueId : r.status === "NOT_PURSUED" ? study?.declineId : null;
+    const templateId = study ? evaluationTemplateFor(r.status, study) : null;
     return {
       ...r,
       screening: latest.get(r.participantId) ?? null,

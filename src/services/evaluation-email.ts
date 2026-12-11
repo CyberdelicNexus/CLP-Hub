@@ -4,11 +4,13 @@ import { recordAuditEvent } from "@/audit/record";
 import { getDb } from "@/db/client";
 import { applications, communications, communicationTemplates, studies } from "@/db/schema";
 import { automaticTemplateProblem } from "@/domain/automation";
+import { evaluationTemplateFor } from "@/domain/recruitment";
 import { deliverAutomaticEmail, type RecipientFailure } from "./email-delivery";
 
 /**
  * The evaluation emails (D-156, Joana 2026-12): "Continúa" gets the welcome
- * email, "No continúa" gets the reply with support numbers.
+ * email, "No continúa" gets the reply with support numbers, and "Incompleta"
+ * gets the reminder to answer the Qualtrics questionnaire (D-168).
  *
  * SENT ONLY WHEN A PERSON PRESSES THE BUTTON. Recording the outcome sends
  * nothing (the founder: "do not send anything yet, make a button for the
@@ -47,18 +49,24 @@ export class EvaluationEmailRefused extends Error {
 export interface EvaluationTemplates {
   continueTemplate: { id: string; subject: string; body: string } | null;
   declineTemplate: { id: string; subject: string; body: string } | null;
+  reminderTemplate: { id: string; subject: string; body: string } | null;
 }
 
-/** The two configured templates, for the card's preview. */
+
+/** The configured templates, for the card's preview. */
 export async function getEvaluationTemplates(studyId: string): Promise<EvaluationTemplates> {
   const db = getDb();
   const [study] = await db
-    .select({ continueId: studies.evaluationContinueTemplateId, declineId: studies.evaluationDeclineTemplateId })
+    .select({
+      continueId: studies.evaluationContinueTemplateId,
+      declineId: studies.evaluationDeclineTemplateId,
+      reminderId: studies.evaluationReminderTemplateId,
+    })
     .from(studies)
     .where(eq(studies.id, studyId))
     .limit(1);
-  const ids = [study?.continueId, study?.declineId].filter((v): v is string => Boolean(v));
-  if (ids.length === 0) return { continueTemplate: null, declineTemplate: null };
+  const ids = [study?.continueId, study?.declineId, study?.reminderId].filter((v): v is string => Boolean(v));
+  if (ids.length === 0) return { continueTemplate: null, declineTemplate: null, reminderTemplate: null };
 
   const rows = await db
     .select({ id: communicationTemplates.id, nameEs: communicationTemplates.nameEs, bodyEs: communicationTemplates.bodyEs })
@@ -68,7 +76,11 @@ export async function getEvaluationTemplates(studyId: string): Promise<Evaluatio
     const r = rows.find((x) => x.id === id);
     return r ? { id: r.id, subject: r.nameEs, body: r.bodyEs } : null;
   };
-  return { continueTemplate: pick(study?.continueId), declineTemplate: pick(study?.declineId) };
+  return {
+    continueTemplate: pick(study?.continueId),
+    declineTemplate: pick(study?.declineId),
+    reminderTemplate: pick(study?.reminderId),
+  };
 }
 
 export async function sendEvaluationEmail(params: {
@@ -96,6 +108,7 @@ export async function sendEvaluationEmail(params: {
       participantId: applications.participantId,
       continueId: studies.evaluationContinueTemplateId,
       declineId: studies.evaluationDeclineTemplateId,
+      reminderId: studies.evaluationReminderTemplateId,
     })
     .from(applications)
     .innerJoin(studies, eq(studies.id, applications.studyId))
@@ -103,8 +116,7 @@ export async function sendEvaluationEmail(params: {
     .limit(1);
   if (!app) throw new EvaluationEmailRefused("notFound");
 
-  const templateId =
-    app.status === "ACCEPTED_FOR_SCREENING" ? app.continueId : app.status === "NOT_PURSUED" ? app.declineId : undefined;
+  const templateId = evaluationTemplateFor(app.status, app);
   if (templateId === undefined) throw new EvaluationEmailRefused("notDecided");
   if (!templateId) throw new EvaluationEmailRefused("notConfigured");
 
@@ -148,7 +160,7 @@ export async function sendEvaluationEmail(params: {
 }
 
 /**
- * Choose the two evaluation templates (Configuración). Only an EMAIL template
+ * Choose the evaluation templates (Configuración). Only an EMAIL template
  * addressed to one participant that the automatic path accepts.
  */
 export async function setEvaluationTemplates(params: {
@@ -156,11 +168,15 @@ export async function setEvaluationTemplates(params: {
   actorId: string;
   continueTemplateId: string | null;
   declineTemplateId: string | null;
+  /** D-168. Left out, the current choice is kept. */
+  reminderTemplateId?: string | null;
 }): Promise<void> {
   const { studyId, actorId, continueTemplateId, declineTemplateId } = params;
 
   await getDb().transaction(async (tx) => {
-    const ids = [continueTemplateId, declineTemplateId].filter((v): v is string => Boolean(v));
+    const ids = [continueTemplateId, declineTemplateId, params.reminderTemplateId].filter((v): v is string =>
+      Boolean(v),
+    );
     const rows = ids.length
       ? await tx
           .select()
@@ -173,17 +189,30 @@ export async function setEvaluationTemplates(params: {
     }
 
     const [before] = await tx
-      .select({ continueId: studies.evaluationContinueTemplateId, declineId: studies.evaluationDeclineTemplateId })
+      .select({
+        continueId: studies.evaluationContinueTemplateId,
+        declineId: studies.evaluationDeclineTemplateId,
+        reminderId: studies.evaluationReminderTemplateId,
+      })
       .from(studies)
       .where(eq(studies.id, studyId))
       .limit(1);
-    if (before?.continueId === continueTemplateId && before?.declineId === declineTemplateId) return;
+    const reminderTemplateId =
+      params.reminderTemplateId === undefined ? (before?.reminderId ?? null) : params.reminderTemplateId;
+    if (
+      before?.continueId === continueTemplateId &&
+      before?.declineId === declineTemplateId &&
+      before?.reminderId === reminderTemplateId
+    ) {
+      return;
+    }
 
     await tx
       .update(studies)
       .set({
         evaluationContinueTemplateId: continueTemplateId,
         evaluationDeclineTemplateId: declineTemplateId,
+        evaluationReminderTemplateId: reminderTemplateId,
         updatedAt: new Date(),
       })
       .where(eq(studies.id, studyId));
@@ -194,8 +223,12 @@ export async function setEvaluationTemplates(params: {
       action: "study.evaluation_templates_changed",
       entityType: "study",
       entityId: studyId,
-      before: { continueTemplateId: before?.continueId ?? null, declineTemplateId: before?.declineId ?? null },
-      after: { continueTemplateId, declineTemplateId },
+      before: {
+        continueTemplateId: before?.continueId ?? null,
+        declineTemplateId: before?.declineId ?? null,
+        reminderTemplateId: before?.reminderId ?? null,
+      },
+      after: { continueTemplateId, declineTemplateId, reminderTemplateId },
     });
   });
 }

@@ -449,7 +449,9 @@ Eyebrows (`.cl-eyebrow`) and the section 3 facts use Poppins at 0.85 to
   and reopened from "Configurar cookies". The optional content is the
   section 3 YouTube film and, since D-085, the Qualtrics questionnaire on
   `/participar`: without consent, pressing play or "Abrir el cuestionario aquí"
-  asks in place and no YouTube or Qualtrics request is made.
+  asks in place and no YouTube or Qualtrics request is made. Right after the
+  contact form (D-166) nobody is asked: with consent the frame loads at once,
+  without it the tab goes to Qualtrics itself.
 - **Apply page** `/participar` (D-085): the page behind "Comprobar si puedo
   participar" in the closing section. Landing theme and starfield, the same
   bar/footer/dialog/banner as the legal pages; three steps saying what happens
@@ -461,8 +463,11 @@ Eyebrows (`.cl-eyebrow`) and the section 3 facts use Poppins at 0.85 to
   (asked in place if not given); it is sandboxed, and "Abrir en una pestaña
   nueva" is always offered. Since D-086 the frame is step 2: step 1
   (`apply-flow.tsx`, `participar/actions.ts`) takes first name, surname,
-  email and phone, creates a PUBLIC_FORM application, and only then shows the
-  frame. The participant code is built from the initials and the submission
+  email and phone, creates a PUBLIC_FORM application, and then opens the
+  questionnaire straight away (D-166): framed and scrolled into view when
+  third-party content is accepted, otherwise by sending the tab to the
+  Qualtrics URL, with a plain link in case that does not happen. There is no
+  "done" screen with a button any more: people read it as the end. The participant code is built from the initials and the submission
   month and year, e.g. `P-JM0926`, with `-2`, `-3` for a repeat (D-087); it is
   kept in the Hub and never shown to the visitor (returning it for an email
   that already applied would reveal a stranger's initials) nor sent to

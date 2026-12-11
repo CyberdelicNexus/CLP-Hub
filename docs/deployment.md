@@ -93,8 +93,11 @@ also needs the email variables below.
 **Order matters for migration 0026** (D-116): run `npm run db:migrate` against
 the deployment's database *before* the code that reads the new columns is
 deployed, or the team pages that read them answer 500.
-The same holds for 0036 (D-155 to D-158), 0037 (D-161) and 0038 (D-162): the
-cohort, settings and participant pages select their new columns.
+The same holds for 0036 (D-155 to D-158), 0037 (D-161), 0038 (D-162),
+0039 (D-167) and 0040 (D-168): the cohort, settings, participant, Solicitudes
+and Boletín pages, and numadelic.org/newsletter, read their new tables and
+columns. The newsletter's confirmation link is built from `APP_URL`: without
+it the sign-up form answers with an error and sends nothing.
 
 ## Email (inquiry inbox, D-088)
 

@@ -16,3 +16,4 @@ export * from "./logistics";
 export * from "./communications";
 export * from "./automation";
 export * from "./inquiries";
+export * from "./newsletter";

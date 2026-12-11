@@ -500,7 +500,16 @@ export const APPLY = {
     privacyAfter: " y acepto que el equipo del estudio guarde estos datos para contactarme.",
     submit: "Continuar al cuestionario",
     sending: "Guardando…",
-    done: "Gracias, hemos guardado tus datos. Ahora continúa con el cuestionario.",
+    /**
+     * After the details are saved the questionnaire opens on its own (D-166):
+     * framed here with third-party consent, otherwise in this tab. "done"
+     * heads the frame, "opening" covers the moment before Qualtrics loads.
+     * Both say the application is not finished yet: people read the old
+     * "Gracias" as the end and never opened the questionnaire.
+     */
+    done: "Tus datos están guardados. Ahora falta el cuestionario: complétalo aquí debajo para terminar tu solicitud.",
+    opening: "Tus datos están guardados. Abriendo el cuestionario para terminar tu solicitud…",
+    openingLink: "Si no se abre, pulsa aquí",
     matchNote: "En el cuestionario, escribe tu nombre, tu correo y tu teléfono igual que aquí: así el equipo podrá relacionar las dos solicitudes.",
     errors: {
       required: "Este dato es necesario.",

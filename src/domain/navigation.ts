@@ -33,6 +33,8 @@ export const TEAM_NAV: readonly NavSection[] = [
   { key: "logistics", path: "logistica-vr", permissions: ["logistics.read"] },
   { key: "tasks", path: "tareas", permissions: ["tasks.read"] },
   { key: "alerts", path: "alertas", permissions: ["alerts.read"] },
+  // Numadelic's newsletter list (D-167), not the study's: near the end.
+  { key: "newsletter", path: "boletin", permissions: ["newsletter.manage"] },
   { key: "team", path: "equipo", permissions: ["team.read"] },
   { key: "settings", path: "configuracion", permissions: ["study.settings.manage"] },
 ];

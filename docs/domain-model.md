@@ -6,7 +6,7 @@ Core model: **Study → Study Arm → Cohort → Participant → State → Event
 
 | Table | Purpose | Notes |
 |---|---|---|
-| `studies` | Multi-study root | `code` unique, `status`, `default_locale`, `timezone`, recruitment window; `evaluation_continue_template_id` / `evaluation_decline_template_id` name the emails sent by hand from a Solicitudes card (D-156) |
+| `studies` | Multi-study root | `code` unique, `status`, `default_locale`, `timezone`, recruitment window; `evaluation_continue_template_id` / `evaluation_decline_template_id` / `evaluation_reminder_template_id` name the emails sent by hand from a Solicitudes card: Continúa, No continúa (D-156) and Incompleta, the questionnaire reminder (D-168) |
 | `users` | Staff profiles | `id` = `auth.users.id`; `preferred_locale`; `active` (deactivate, never delete) |
 | `user_roles` | Study-scoped role grants | Historical: `revoked_at` instead of delete; one active grant per (user, study, role) |
 | `audit_events` | Append-only audit log | Trigger blocks UPDATE/DELETE; `action` must match `<entity>.<verb>` |
@@ -228,6 +228,12 @@ that hasn't configured stages, is still a valid template without one.
 `alert_kind` gains `EMAIL_NOT_CONFIGURED` and `EMAIL_NOT_SENT`. The "never
 AUTOMATIC" constraints become "AUTOMATIC only for a MESSAGE"; that the message is
 an individual email is enforced in the service (see `docs/automations.md`).
+
+## Implemented (D-167 · migration 0039)
+
+| Table | Purpose | Notes |
+|---|---|---|
+| `newsletter_subscribers` | The Numadelic newsletter list, from numadelic.org/newsletter | Not tied to a study. Only `email` (unique when lower-cased) and `locale`, plus `source` (`WEB`, `EVALUATION_DECLINE`), the `consent_version` ticked, and a random `token` for the confirmation and unsubscribe links. Double opt-in: `PENDING` until confirmed (`confirmed_at`), deleted after 7 days unconfirmed; unsubscribing or a staff removal deletes the row. Never research data |
 
 ## Implemented (D-143 · migration 0033)
 

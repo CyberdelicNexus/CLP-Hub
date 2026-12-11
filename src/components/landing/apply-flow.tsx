@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { submitInterestAction, type InterestState } from "@/app/(public)/clearlight/participar/actions";
 import { ApplyFrame } from "@/components/landing/apply-frame";
+import { useThirdPartyConsent } from "@/components/landing/consent";
 import {
   INTEREST_EMAIL_MAX_LENGTH,
   INTEREST_NAME_MAX_LENGTH,
@@ -15,7 +16,8 @@ import type { LandingCopy } from "@/content/landing/clear-light";
  * /participar in two steps (D-086). First the contact details the Hub keeps
  * (first name and surname, email, phone, country of residence, D-153); the server creates the application
  * (with a participant code the visitor is never shown, D-087). Then the
- * Qualtrics questionnaire.
+ * Qualtrics questionnaire, which opens on its own (D-166): there is no
+ * "done" screen with a button in between, because people took it for the end.
  * Its responses carry no code, so the person is asked to type their details
  * the same way there, and the team matches the two records by name.
  */
@@ -32,17 +34,7 @@ export function ApplyFlow({
   const [state, action, pending] = useActionState<InterestState, FormData>(submitInterestAction, { status: "idle" });
   const { form } = APPLY;
 
-  if (state.status === "ok") {
-    return (
-      <div className="apply__done">
-        <p className="apply__done-text" role="status">
-          {form.done}
-          <span className="apply__ref">{form.matchNote}</span>
-        </p>
-        <ApplyFrame url={url} apply={APPLY} />
-      </div>
-    );
-  }
+  if (state.status === "ok") return <QuestionnaireNext url={url} apply={APPLY} />;
 
   const errors = state.status === "invalid" ? state.errors : {};
   const fieldError = (f: InterestField) => {
@@ -127,9 +119,52 @@ export function ApplyFlow({
       {state.status === "invalid" && state.privacy ? <p className="apply__error">{form.errors.privacy}</p> : null}
       {state.status === "closed" ? <p className="apply__error">{form.errors.closed}</p> : null}
       {state.status === "failed" ? <p className="apply__error">{form.errors.failed}</p> : null}
+      {/* Said before sending too: when the questionnaire opens in the tab, the
+          visitor never sees the page again to read it (D-166). */}
+      <p className="apply__ref">{form.matchNote}</p>
       <button type="submit" className="cl-btn apply__submit" disabled={pending}>
         {pending ? form.sending : form.submit}
       </button>
     </form>
+  );
+}
+
+/**
+ * Straight after the details are saved, the questionnaire (D-166). With
+ * third-party consent it loads framed on the page (D-085) at once; without
+ * it the tab goes to Qualtrics, since visiting the questionnaire is not
+ * loading its content into this site (the always-there "new tab" link already
+ * worked that way). A plain link covers a navigation that does not happen.
+ */
+function QuestionnaireNext({ url, apply: APPLY }: { url: string; apply: LandingCopy["APPLY"] }) {
+  const consent = useThirdPartyConsent();
+  const { form } = APPLY;
+
+  useEffect(() => {
+    if (consent === "none" || consent === "rejected") window.location.assign(url);
+  }, [consent, url]);
+
+  if (consent === "accepted") {
+    return (
+      <div className="apply__done">
+        <p className="apply__done-text" role="status">
+          {form.done}
+          <span className="apply__ref">{form.matchNote}</span>
+        </p>
+        <ApplyFrame url={url} apply={APPLY} autoOpen />
+      </div>
+    );
+  }
+  return (
+    <div className="apply__done">
+      <p className="apply__done-text" role="status">
+        {form.opening}
+        <span className="apply__ref">
+          <a href={url} className="cl-link" rel="external noopener noreferrer">
+            {form.openingLink}
+          </a>
+        </span>
+      </p>
+    </div>
   );
 }

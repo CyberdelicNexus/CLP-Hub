@@ -6640,6 +6640,82 @@ Joana's first test of the evaluation flow found two problems.
   team can change it in Configuración. The same mailbox also receives the
   notice of each new Consultas question.
 
+## D-166 · 2026-12-11 · `/participar` opens the questionnaire straight after the contact form
+
+The team found that some applicants stopped after the contact form: the page
+said "Gracias, hemos guardado tus datos" above an "Abrir el cuestionario aquí"
+button, and without third-party consent a second click asked for it. People
+read the thanks as the end and never opened the questionnaire, which is where
+the information sheet, the consent and the screening live.
+
+- Sending the form now counts as asking for the questionnaire. With
+  third-party consent already given, the D-085 frame loads at once and scrolls
+  into view (`ApplyFrame autoOpen`). Without it, the tab goes to the Qualtrics
+  URL (`window.location.assign`): visiting Qualtrics is not loading its content
+  into this site, the same reasoning that always allowed the "new tab" link.
+  D-052's rule (no third-party request from this site without consent) holds.
+- The "write your details the same way" note now also shows above the submit
+  button, since a visitor sent to Qualtrics never sees the page again.
+- The text after sending says the application is not finished yet ("Ahora
+  falta el cuestionario…", "Abriendo el cuestionario…"), with a plain link in
+  case the navigation does not happen.
+
+## D-167 · 2026-12-11 · A Numadelic newsletter list in the Hub, and a CTA in the "No continúa" email
+
+The founder asked for an Instagram and newsletter call to action in the "No
+continúa" email, and for the newsletter's list to live in the Hub.
+
+- **The email.** Joana's final wording of m01 and m02 (D-165) is applied word
+  for word, and m02 gains two paragraphs after her last line: Instagram
+  (@numadelic) and the newsletter (`numadelic.org/newsletter?origen=rechazo`).
+  Nobody is added to the list by being sent this email: the person signs up
+  themselves.
+- **Whose list.** Numadelic's, not Clear Light's (assumed; the founder did not
+  say): the page is at the domain's root, `/newsletter`, under the Numadelic
+  name, and the table has no study. `newsletter.manage` (ADMIN,
+  STUDY_MANAGER) in any study shows the whole list at `/hub/boletin`.
+- **Double opt-in** (assumed; recommended over single opt-in): the form takes
+  an email and a consent tick, stores the address as PENDING and emails a
+  confirmation link. Only a confirmed address is on the list, and the
+  confirmation is audited as the proof of consent, with the consent wording's
+  version. Unconfirmed rows are deleted after 7 days.
+- **Leaving deletes.** The unsubscribe link, or a staff removal, deletes the
+  row; nothing is kept about someone who left. Both links open a page with a
+  button and change nothing on their own, since mail scanners open links.
+- **Only the address and the language.** No name, nothing about health. The
+  `?origen=` value is mapped to a fixed list (`WEB`, `EVALUATION_DECLINE`),
+  never stored as typed.
+- **Sending the newsletter is not in the Hub.** "Descargar CSV" exports the
+  confirmed list (audited, with the count), each row with that person's
+  unsubscribe link, for whatever tool sends it. That link must go in every
+  newsletter.
+- The token in both links is random and stored as is (not hashed): it can
+  only confirm or remove that one subscription, and the export needs it to
+  build the unsubscribe links.
+- The privacy policy gains a line about the newsletter in all three languages.
+  It is still a draft awaiting legal review (D-042).
+
+## D-168 · 2026-12-11 · A third evaluation email: the questionnaire is missing
+
+Joana's text for applicants who left their details on `/participar` but never
+answered the Qualtrics questionnaire.
+
+- It belongs to the card's "Incompleta" status: the team marks such an
+  application Incompleta, and its card shows "Enviar recordatorio del
+  cuestionario", with the same preview, editing, once-only rule and audit as
+  the other two (D-156, D-163).
+- Which template it uses is study configuration
+  (`studies.evaluation_reminder_template_id`, migration 0040), chosen in
+  Configuración beside the other two.
+- The template is m28. Its questionnaire link is the study's own
+  `screening_url`, written into the text when `seed-evaluation.ts` seeds it:
+  templates fill in only name, code and cohort. If the URL changes, edit m28
+  in Comunicaciones too.
+- The subject, "Clear Light: completa tu solicitud", is the Hub's wording:
+  Joana's message had none.
+- Once sent, the card says when, and it cannot be sent a second time to the
+  same person, like the other two.
+
 ## Open questions for researchers
 
 - D-136: the AnumaXR download link and unlock code for messages 24 and 25 —

@@ -53,6 +53,8 @@ export interface ApplicationCardLabels {
   email: {
     sendContinue: string;
     sendDecline: string;
+    /** D-168: "Incompleta", the questionnaire reminder. */
+    sendReminder: string;
     previewTitle: string;
     previewHelp: string;
     /** D-163: editing the wording in the preview. */
@@ -140,15 +142,27 @@ export function ApplicationCard({
   reasons: ReasonOption[];
   labels: ApplicationCardLabels;
   timeZone: string;
-  emails: { continue: EvaluationEmailPreview | null; decline: EvaluationEmailPreview | null };
+  emails: {
+    continue: EvaluationEmailPreview | null;
+    decline: EvaluationEmailPreview | null;
+    reminder: EvaluationEmailPreview | null;
+  };
   canSendEmail: boolean;
   /** Kanban: the column already says the status, so no dropdown. */
   compact?: boolean;
 }) {
   const screening = row.screening;
   const scheduled = screening?.status === "SCHEDULED" ? screening : null;
-  const decided = row.status === "ACCEPTED_FOR_SCREENING" || row.status === "NOT_PURSUED";
-  const email = row.status === "ACCEPTED_FOR_SCREENING" ? emails.continue : row.status === "NOT_PURSUED" ? emails.decline : null;
+  // The statuses with an email of their own (D-156, D-168).
+  const emailKind: "continue" | "decline" | "reminder" | null =
+    row.status === "ACCEPTED_FOR_SCREENING"
+      ? "continue"
+      : row.status === "NOT_PURSUED"
+        ? "decline"
+        : row.status === "INCOMPLETE"
+          ? "reminder"
+          : null;
+  const email = emailKind ? emails[emailKind] : null;
   const glowColor = applicationGlowColor(row.status);
 
   return (
@@ -259,10 +273,10 @@ export function ApplicationCard({
           />
         ) : null}
 
-        {decided && canSendEmail ? (
+        {emailKind && canSendEmail ? (
           <EvaluationEmailButton
             applicationId={row.id}
-            kind={row.status === "ACCEPTED_FOR_SCREENING" ? "continue" : "decline"}
+            kind={emailKind}
             preview={email}
             firstName={firstNameOf(row.fullName)}
             sentAt={row.evaluationEmailSentAt}
@@ -517,7 +531,7 @@ function EvaluationEmailButton({
   timeZone,
 }: {
   applicationId: string;
-  kind: "continue" | "decline";
+  kind: "continue" | "decline" | "reminder";
   preview: EvaluationEmailPreview | null;
   firstName: string | null;
   sentAt: Date | null;
@@ -545,7 +559,11 @@ function EvaluationEmailButton({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button size="sm" variant="outline" className="w-full gap-1.5 rounded-lg" />}>
         <Send className="size-3.5" aria-hidden />
-        {kind === "continue" ? labels.email.sendContinue : labels.email.sendDecline}
+        {kind === "continue"
+          ? labels.email.sendContinue
+          : kind === "decline"
+            ? labels.email.sendDecline
+            : labels.email.sendReminder}
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>

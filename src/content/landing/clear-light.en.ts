@@ -379,7 +379,9 @@ export const LANDING_EN: LandingCopy = {
       privacyAfter: " and agree that the study team may keep these details to contact me.",
       submit: "Continue to the questionnaire",
       sending: "Saving…",
-      done: "Thank you, we have saved your details. Now continue with the questionnaire.",
+      done: "Your details are saved. The questionnaire is next: complete it below to finish your application.",
+      opening: "Your details are saved. Opening the questionnaire to finish your application…",
+      openingLink: "If it does not open, click here",
       matchNote: "In the questionnaire, write your name, email and phone number exactly as you did here, so the team can match the two.",
       errors: {
         required: "This is required.",

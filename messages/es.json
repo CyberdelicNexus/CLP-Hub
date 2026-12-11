@@ -37,6 +37,7 @@
     "content": "Contenido",
     "tasks": "Tareas",
     "inquiries": "Consultas",
+    "newsletter": "Boletín",
     "alerts": "Alertas",
     "team": "Equipo",
     "settings": "Configuración"
@@ -242,6 +243,7 @@
     "email": {
       "sendContinue": "Enviar correo de bienvenida",
       "sendDecline": "Enviar correo de respuesta",
+      "sendReminder": "Enviar recordatorio del cuestionario",
       "previewTitle": "Revisar y enviar el correo",
       "previewHelp": "Así lo recibirá. Puedes cambiar el asunto y el texto si hace falta salirse del guion. Se envía solo a esta persona, y solo al pulsar «Enviar».",
       "subjectLabel": "Asunto",
@@ -1195,6 +1197,10 @@
       "study_arm__code_prefix_changed": "Letra de código del grupo cambiada",
       "study_arm__message_plan_changed": "Plan de mensajes del grupo cambiado",
       "participant__archived": "Participante archivado",
+      "newsletter__exported": "Lista del boletín descargada",
+      "newsletter_subscriber__confirmed": "Suscripción al boletín confirmada",
+      "newsletter_subscriber__removed": "Dirección quitada del boletín",
+      "newsletter_subscriber__unsubscribed": "Baja del boletín",
       "participant__unarchived": "Participante recuperado"
     }
   },
@@ -1505,6 +1511,38 @@
     "aboutParticipant": "Sobre un participante",
     "aboutCohort": "Sobre una cohorte"
   },
+  "newsletter": {
+    "subtitle": "Quién se ha suscrito al boletín de Numadelic en numadelic.org/newsletter. Solo se guarda el correo y el idioma. Una dirección entra en la lista cuando la persona la confirma desde el correo que recibe, y al darse de baja se borra.",
+    "tabs": {
+      "CONFIRMED": "Confirmados ({count})",
+      "PENDING": "Pendientes de confirmar ({count})"
+    },
+    "confirmedHelp": "La lista del boletín. Descárgala para enviarlo: cada fila trae el enlace de baja de esa persona, que debe ir en cada boletín.",
+    "pendingHelp": "Han pedido suscribirse pero aún no han pulsado el enlace de confirmación. No reciben nada, y se borran solos a los {days} días.",
+    "empty": "No hay nadie en esta lista.",
+    "columns": {
+      "email": "Correo",
+      "locale": "Idioma",
+      "source": "Origen",
+      "confirmed": "Confirmado",
+      "requested": "Pedido"
+    },
+    "source": {
+      "WEB": "Web",
+      "EVALUATION_DECLINE": "Correo «No continúa»"
+    },
+    "export": "Descargar CSV",
+    "exporting": "Preparando…",
+    "exported": "Lista descargada",
+    "remove": "Quitar",
+    "removeConfirm": "¿Quitar? Pulsa otra vez",
+    "removed": "Dirección borrada de la lista",
+    "errors": {
+      "forbidden": "No tienes permiso para gestionar el boletín.",
+      "notFound": "Esa dirección ya no está en la lista.",
+      "failed": "No se ha podido completar. Inténtalo de nuevo."
+    }
+  },
   "inquiries": {
     "subtitle": "Preguntas de la web antes de solicitar participar",
     "tabs": {
@@ -1726,8 +1764,9 @@
       "title": "Correos de la evaluación",
       "continue": "Correo para «Continúa»",
       "decline": "Correo para «No continúa»",
+      "reminder": "Correo para «Incompleta» (falta el cuestionario)",
       "none": "Ninguno",
-      "help": "Solo se envían cuando alguien pulsa «Enviar correo» en la tarjeta de la solicitud. Aparecen las plantillas de correo a una persona que solo usan nombre, código o cohorte."
+      "help": "Solo se envían cuando alguien pulsa el botón de correo en la tarjeta de la solicitud. Aparecen las plantillas de correo a una persona que solo usan nombre, código o cohorte."
     }
   },
   "program": {

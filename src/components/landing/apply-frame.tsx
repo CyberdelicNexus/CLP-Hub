@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { setThirdPartyConsent, useThirdPartyConsent } from "@/components/landing/consent";
 import type { LandingCopy } from "@/content/landing/clear-light";
@@ -17,16 +17,33 @@ import type { LandingCopy } from "@/content/landing/clear-light";
  * tab is always there, since an embedded survey can be blocked by the
  * account's embedding settings, or just be awkward on a small screen, and a
  * link is not a load of third-party content.
+ *
+ * `autoOpen` (D-166): right after the contact form, sending it IS the request,
+ * so the frame loads without a second click and scrolls into view. Only used
+ * when consent is already given; without it `apply-flow.tsx` opens the
+ * questionnaire in the tab instead.
  */
-export function ApplyFrame({ url, apply: APPLY }: { url: string; apply: LandingCopy["APPLY"] }) {
-  const [requested, setRequested] = useState(false);
+export function ApplyFrame({
+  url,
+  apply: APPLY,
+  autoOpen = false,
+}: {
+  url: string;
+  apply: LandingCopy["APPLY"];
+  autoOpen?: boolean;
+}) {
+  const [requested, setRequested] = useState(autoOpen);
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (autoOpen) wrap.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [autoOpen]);
   const consent = useThirdPartyConsent();
   const open = requested && consent === "accepted";
   const asking = requested && consent !== "accepted";
   const { frame } = APPLY;
 
   return (
-    <div className="apply__frame-wrap">
+    <div ref={wrap} className="apply__frame-wrap">
       <div className={clsx("apply__frame", open && "is-open")}>
         {open ? (
           <iframe
