@@ -8,7 +8,9 @@ ends on the clean picture.
 
 The specs used are in ./marks/. Their `base` paths are relative to the folder
 you run from: `frames/<n>-0.png` is the first frame (no marks) of the zip's
-`portatil/<n>-...mp4`, extracted with ffmpeg; `nuevas/` holds the founder's
+`portatil/<n>-...mp4`, extracted with ffmpeg, and `frames/09m-0.png` the
+first frame of `movil/09-...mp4` (clip 09 is cut from the vertical file and
+needs no further cropping, D-185); `nuevas/` holds the founder's
 corrected pictures (controllers for clip 03, headset with the right strap for
 clips 06 and 15). Clips rendered over a 768x432 frame are then cut with
 crop-clips.py, detecting the frame from the original clip.

@@ -23,8 +23,9 @@ import { STUDY_EMAIL, STUDY_WHATSAPP_URL } from "@/content/contact";
 type DocNode = RichTextDoc["content"][number];
 
 /**
- * A media file's public URL: a clip cut to its illustration, 4:3, used at every
- * width (D-179), or a Wi-Fi screenshot set whole on a 16:9 frame (D-183).
+ * A media file's public URL: a clip cut to its drawing, in the drawing's own
+ * proportions, used at every width (D-179, D-185), or a Wi-Fi screenshot set
+ * whole on a 16:9 frame (D-183).
  */
 export interface Clip {
   url: string;
@@ -35,14 +36,21 @@ export type ClipLookup = (id: string) => Clip;
 /**
  * The clips and images each page uses, by the file-name prefix before the
  * first dash ("02" for 02-carga-las-gafas.mp4), so the script uploads only
- * these. Clip 07
- * (version 2, Elite strap) is three scenes cut apart: 07a puts the headset
- * on, 07b turns the back wheel, 07c adjusts the top strap (D-181). wifi1 to
+ * these. Clip 07 (version 2, Elite strap) is three scenes cut apart: 07a puts
+ * the headset on, 07b turns the back wheel, 07c adjusts the top strap (D-181). wifi1 to
  * wifi5 are the Wi-Fi screenshots, one per step, in place of the screen
  * recording that showed them all in one loop (D-182, replaced by D-183).
+ *
+ * Every clip shows its drawing alone, with no band around it, in the
+ * proportions the drawing has; the player takes them from the file (D-185).
+ * Clips 02, 04, 09 and 10 come from the zip's vertical (movil) files, like
+ * 07. Clip 04 holds two scenes framed differently (opening the controller and
+ * changing the battery is wide, closing the cover is tall), so it is cut into
+ * 04a and 04b rather than squeezed into one frame. Clip 05 keeps the wide
+ * picture with its list, filling the whole frame.
  */
 export const CLIPS_USED = {
-  "preparacion-vr": ["01", "02", "03", "04", "05", "06", "07a", "07b", "07c", "09", "10", "wifi1", "wifi2", "wifi3", "wifi4", "wifi5", "14"],
+  "preparacion-vr": ["01", "02", "03", "04a", "04b", "05", "06", "07a", "07b", "07c", "09", "10", "wifi1", "wifi2", "wifi3", "wifi4", "wifi5", "14"],
   "preparacion-equipo": ["15", "17", "18", "20"],
 } as const;
 
@@ -205,7 +213,10 @@ export function equipmentPages(clip: ClipLookup, pickupUrl?: string): EquipmentP
               ].join("\n"),
             ),
           ],
-          [video("04", "Unas manos abren la tapa de la pila del mando y cambian la pila AA.")],
+          [
+            video("04a", "Unas manos pulsan el botón de la tapa del mando, la retiran y cambian la pila AA."),
+            video("04b", "Unas manos colocan la tapa sobre sus guías y la deslizan hasta que encaja."),
+          ],
         ),
 
         row(

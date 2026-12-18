@@ -7,7 +7,7 @@
  *
  * 1. Uploads the clips and images the pages use to the public `content-images`
  *    bucket, under {studyId}/equipo/<--set>/ (default "4x3"). --clips is a
- *    folder of the clips already cut to their illustration by
+ *    folder of the clips already cut to their drawing by
  *    ./equipment-pages/crop-clips.py (D-179), named as in the zip
  *    ("02-carga-las-gafas.mp4"), and of the Wi-Fi screenshots on their 16:9
  *    frame (D-183, "wifi1-elegir-red-wifi.webp"; .mp4, .webp, .png or .jpg). Re-uploading overwrites the

@@ -7122,6 +7122,38 @@ both.
   without an API key (200, then removed), the RLS refusal above, and the
   shrink step in Chrome.
 
+## D-185 · 2026-12-18 · Clips without bands, one framing per clip
+
+- The founder, on "Prepara tus gafas": some clips came from the vertical
+  file and some from the horizontal one; one (the AA battery, 04) mixed two
+  framings so its second half looked like another video; and the navy bands
+  D-179 added around drawings to make every clip 4:3 read as a player frame.
+  Asked for: step 2's charging clip and the battery sequence fixed, step 3's
+  clip the size of its picture with no space above and below, and the
+  trigger clips (09, 10) from the vertical version only, with no border on
+  any side.
+- **The rule now:** every clip is its drawing alone, cut to the drawing's
+  edge, in the drawing's own proportions; no padding to a common shape (the
+  player already takes its proportions from the file, D-179). One clip, one
+  framing: a source scene that changes framing is cut into separate clips.
+- **Clips 02, 04, 09 and 10 come from the zip's vertical (movil) files**, like
+  07 (D-181): 02 at 444x600, 10 at 270x360, 09 at 288x280 rendered at
+  576x560 with its teal ring redrawn over the vertical file's first frame
+  (`frames/09m-0.png`).
+- **Clip 04 is two clips.** Its first scene (pressing the button, taking the
+  cover off, changing the battery) is wide and uses the whole width, so it
+  cannot be made tall without cutting the hand and the battery; its second
+  (closing the cover) is tall. 04a (0 to 6.70 s, 480x362) and 04b (6.80 to
+  10.05 s, 444x600), both from the vertical file, each looping with a 0.4 s
+  cross-fade, stacked beside the battery callout.
+- **Clip 05** keeps its wide picture with the list (768x432, the render with
+  the teal row highlights), filling the frame: no space above or below.
+- **The thin navy margins** (6 to 34 px) D-179's 12 px safety margin left on
+  01, 14, 17, 18 and 20 are cut off too, from their originals (01 and 14 from
+  the teal renders), so no clip on either page has a band.
+- Uploaded as a new folder, `equipo/v4/` (the files are cached for a year).
+  `4x3-v3/` is deleted once this version is live.
+
 ## Open questions for researchers
 
 - D-136: the AnumaXR download link and unlock code for messages 24 and 25 —
