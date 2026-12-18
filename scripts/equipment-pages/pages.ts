@@ -4,15 +4,14 @@
  * founder's document "Clear Light · CLP Hub · Preparación y devolución"
  * (2026-12-18), word for word; the looping clips are the numbered files of
  * "Clear-Light-Videos-en-Bucle.zip" (version 1), placed where its table says,
- * cut out of their dark frame by ./crop-clips.py.
+ * cut out of their dark frame by ./crop-clips.py. Step 5 (Wi-Fi) has its own
+ * text and screen recording, "Clear-Light-Conectar-Wi-Fi.mp4", sent after it.
  *
  * Loaded by scripts/seed-equipment-pages.ts. Not yet in the document, and so
  * not on the pages:
  *  - the illustration of the full kit (charger, two spare AA batteries, the
  *    form). Clip 01 stands in for it, so step 1 asks the reader to compare
  *    with the list rather than "con la ilustración";
- *  - the headset screenshots for step 5 (Wi-Fi menu, keyboard, Anuma XR, the
- *    three lights);
  *  - the official pickup link. Without it, step 4 of the return page shows
  *    only the help line, as the document asks.
  */
@@ -33,10 +32,12 @@ export type ClipLookup = (id: string) => Clip;
  * The clips each page uses, by the file-name prefix before the first dash
  * ("02" for 02-carga-las-gafas.mp4), so the script uploads only these. Clip 07
  * (version 2, Elite strap) is three scenes cut apart: 07a puts the headset
- * on, 07b turns the back wheel, 07c adjusts the top strap (D-181).
+ * on, 07b turns the back wheel, 07c adjusts the top strap (D-181). Clip 11 is
+ * the Wi-Fi screen recording, one loop from "Sin conexión Wi-Fi" to Anuma XR
+ * opening again (D-182).
  */
 export const CLIPS_USED = {
-  "preparacion-vr": ["01", "02", "03", "04", "05", "06", "07a", "07b", "07c", "09", "10", "14"],
+  "preparacion-vr": ["01", "02", "03", "04", "05", "06", "07a", "07b", "07c", "09", "10", "11", "14"],
   "preparacion-equipo": ["15", "17", "18", "20"],
 } as const;
 
@@ -95,16 +96,17 @@ function signoff(first: string, second: string): LeafContentBlock {
 }
 
 /**
- * Instructions on the left, the clip on the right (D-179): 60/40, lined up on
- * their middles. On a phone the two stack, instructions first.
+ * Instructions on the left, the clip on the right (D-179): 60/40 unless said
+ * otherwise, lined up on their middles. On a phone the two stack, instructions
+ * first.
  */
-function row(left: LeafContentBlock[], right: LeafContentBlock[]): ContentBlock {
+function row(left: LeafContentBlock[], right: LeafContentBlock[], split: [number, number] = [60, 40]): ContentBlock {
   return {
     type: "COLUMNS",
     verticalAlign: "center",
     columns: [
-      { width: 60, blocks: left },
-      { width: 40, blocks: right },
+      { width: split[0], blocks: left },
+      { width: split[1], blocks: right },
     ],
   };
 }
@@ -271,13 +273,32 @@ export function equipmentPages(clip: ClipLookup, pickupUrl?: string): EquipmentP
 
         section(
           "5. Conéctate al Wi-Fi y abre Anuma XR",
+          "Las gafas del estudio abren Anuma XR al encenderse. Si ya ves la pantalla de inicio y la conexión funciona, pasa al paso del sonido.",
+        ),
+        row(
           [
-            "Las gafas del estudio están preparadas para abrir Anuma XR al encenderse. Si ya ves Anuma XR y la conexión funciona, puedes pasar al paso del sonido. Si aparecen los ajustes de Wi-Fi:",
-            "",
-            "1. Apunta al nombre de tu red y pulsa el gatillo.",
-            "2. Selecciona el campo de la contraseña. Apunta a cada tecla del teclado que aparece y pulsa el gatillo para escribir.",
-            "3. Selecciona la opción para conectarte. Espera a que las gafas indiquen que la conexión se ha establecido.",
-            "4. Comprueba que se abre Anuma XR. Si la conexión se corta varias veces, prueba desde un sitio con mejor señal y vuelve a comprobar que tienes espacio para mover los brazos.",
+            text(
+              [
+                "Si ves el aviso **Sin conexión Wi-Fi**, sigue estos pasos.",
+                "",
+                "1. Apunta a **Elegir red Wi-Fi** y pulsa el gatillo.",
+                "2. Busca el nombre de tu red en la lista, apunta a él y pulsa el gatillo.",
+                "3. Usa el teclado que aparece para escribir la contraseña de tu red. Apunta a cada tecla y pulsa el gatillo para seleccionarla.",
+                "4. Apunta a **Conectar** y pulsa el gatillo. Cuando aparezca la confirmación con el indicador verde, espera a que vuelva a abrirse Anuma XR.",
+              ].join("\n"),
+            ),
+          ],
+          [
+            video(
+              "11",
+              "En las gafas: el aviso Sin conexión Wi-Fi, la lista de redes, el teclado para escribir la contraseña, la confirmación con el indicador verde y Anuma XR abriéndose de nuevo.",
+            ),
+          ],
+          [50, 50],
+        ),
+        text(
+          [
+            "Si la conexión se corta varias veces, prueba desde un sitio con mejor señal y vuelve a comprobar que tienes espacio para mover los brazos.",
             "",
             "Cuando llegues a la pantalla de las tres luces, sigue la indicación del equipo para tu sesión.",
           ].join("\n"),

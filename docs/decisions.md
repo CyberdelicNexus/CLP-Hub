@@ -7045,6 +7045,27 @@ both.
   as a string ("02", "07a").
 
 
+## D-182 · 2026-12-18 · Step 5 (Wi-Fi): the founder's text beside one screen recording
+
+- The founder sent step 5's final text and a 26 s screen recording
+  ("Clear-Light-Conectar-Wi-Fi.mp4", 1024x1024): the "Sin conexión Wi-Fi"
+  notice, the network list, the keyboard, the green confirmation, then "Anuma
+  vuelve a abrirse". It replaces the placeholder steps written for D-178.
+- **One clip, not one per step.** Unlike clip 07 it is not cut apart: the first
+  step lasts about a second, too short to loop on its own, and the recording
+  reads as one flow. It is clip `11-conecta-al-wifi.mp4`, scaled to 720x720,
+  silent, looping without a jump by cross-fading its last 0.4 s (the "vuelve a
+  abrirse" card) into its first. It stays a looping clip with the pause button
+  rather than a player, like the others.
+- **Layout:** the intro paragraph full width; then "Si ves el aviso…" and the
+  four numbered steps beside the clip at 50/50, not the page's usual 60/40, so
+  the headset screens are large enough to follow; then the weak-signal line
+  and "Cuando llegues a la pantalla de las tres luces…" full width. Interface
+  labels ("Sin conexión Wi-Fi", "Elegir red Wi-Fi", "Conectar") are in bold.
+  `row()` takes the split as an optional third argument.
+- Uploaded into the existing `equipo/4x3-v3/` folder: it is a new file name,
+  so no cached copy can be stale.
+
 ## Open questions for researchers
 
 - D-136: the AnumaXR download link and unlock code for messages 24 and 25 —
