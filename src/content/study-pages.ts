@@ -47,6 +47,16 @@ export const STUDY_PAGE_COPY: Record<PublicLocale, StudyPageCopy> = {
 };
 
 /**
+ * The pause / play button over a looping clip (D-179). Chosen by the `lang` of
+ * the content around the clip, so it follows the language the page is shown in.
+ */
+export const LOOP_CLIP_COPY: Record<PublicLocale, { pause: string; play: string }> = {
+  es: { pause: "Pausar la animación", play: "Reproducir la animación" },
+  en: { pause: "Pause the animation", play: "Play the animation" },
+  gl: { pause: "Pausar a animación", play: "Reproducir a animación" },
+};
+
+/**
  * A study page's title and share card: the page's own title alone, without
  * the staff app's "· CLP Hub" suffix the root layout's template would add,
  * and a description of the study. The image is /clearlight's banner.

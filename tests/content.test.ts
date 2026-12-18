@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   bodySchema,
   canTransitionContent,
+  COLUMN_PRESETS,
+  columnTracks,
   CONTENT_STATUSES,
   CONTENT_TRANSITIONS,
   isEditable,
@@ -85,6 +87,36 @@ describe("block validation", () => {
     expect(
       bodySchema.safeParse([{ type: "IMAGE", url: "https://e.org/a.png", alt: "Casco" }]).success,
     ).toBe(true);
+  });
+
+  it("a looping video takes an optional portrait file, held to the same URL rules", () => {
+    const loop = { type: "VIDEO", url: "https://e.org/c.mp4", loop: true };
+    expect(bodySchema.safeParse([loop]).success).toBe(true);
+    expect(bodySchema.safeParse([{ ...loop, mobileUrl: "https://e.org/c-movil.mp4" }]).success).toBe(true);
+    expect(bodySchema.safeParse([{ ...loop, mobileUrl: "javascript:alert(1)" }]).success).toBe(false);
+    // A video saved before D-178 has neither field and still parses.
+    expect(bodySchema.safeParse([{ type: "VIDEO", url: "https://e.org/c.mp4" }]).success).toBe(true);
+  });
+
+  it("columns keep their proportions as grid tracks and may centre vertically", () => {
+    expect(columnTracks([{ width: 60 }, { width: 40 }])).toBe("60fr 40fr");
+    const cols = (extra: object) => [
+      {
+        type: "COLUMNS",
+        columns: [
+          { width: 60, blocks: [{ type: "TEXT", md: "instrucción" }] },
+          { width: 40, blocks: [{ type: "VIDEO", url: "https://e.org/c.mp4", loop: true }] },
+        ],
+        ...extra,
+      },
+    ];
+    expect(bodySchema.safeParse(cols({})).success).toBe(true);
+    expect(bodySchema.safeParse(cols({ verticalAlign: "center" })).success).toBe(true);
+    expect(bodySchema.safeParse(cols({ verticalAlign: "middle" })).success).toBe(false);
+    // Every preset is a valid pair of widths.
+    for (const [a, b] of COLUMN_PRESETS) {
+      expect(bodySchema.safeParse([{ type: "COLUMNS", columns: [{ width: a, blocks: [] }, { width: b, blocks: [] }] }]).success).toBe(true);
+    }
   });
 
   it("accepts all twelve block types", () => {

@@ -197,6 +197,19 @@ const LEAF_BLOCK_VARIANTS = [
     url: SAFE_URL,
     caption: z.string().trim().max(300).optional(),
     align: ALIGN,
+    /**
+     * A short silent clip shown like an animated image next to a step
+     * (D-178, D-179): no player, plays muted and repeats on its own, unless
+     * the reader asked the system for reduced motion. One button over the
+     * clip pauses and resumes it. The caption becomes the clip's description
+     * for screen readers instead of visible text, as an image's alt text
+     * would. Only applies to a direct video file — a YouTube or Vimeo embed
+     * ignores it.
+     */
+    loop: z.boolean().optional(),
+    /** Optional portrait (4:5) version of the same file, used wherever the
+     * clip is shown narrow: on a phone, or in a side column. */
+    mobileUrl: SAFE_URL.optional(),
   }),
   z.object({
     type: z.literal("IMAGE"),
@@ -273,6 +286,28 @@ const LEAF_BLOCK_VARIANTS = [
 
 const leafBlockSchema = z.discriminatedUnion("type", LEAF_BLOCK_VARIANTS);
 
+export const COLUMN_VERTICAL_ALIGNMENTS = ["top", "center"] as const;
+
+/** Two-column splits the editor offers as one click (D-179). Any widths from
+ * 10 to 100 stay valid; these are the ones worth having at hand. */
+export const COLUMN_PRESETS: readonly (readonly [number, number])[] = [
+  [50, 50],
+  [60, 40],
+  [40, 60],
+  [67, 33],
+  [33, 67],
+];
+
+/**
+ * CSS grid tracks for a COLUMNS block: each width as a fraction, so the
+ * columns keep exactly the chosen proportions whatever the gap between them
+ * (flex-basis percentages plus a gap overflowed and then shrank unevenly).
+ * Widths are validated integers, so the string cannot carry anything else.
+ */
+export function columnTracks(columns: readonly { width: number }[]): string {
+  return columns.map((c) => `${c.width}fr`).join(" ");
+}
+
 /** A column's own content is a leaf block list — a mini page, not a mini
  * rich-text doc, so a column can hold a CALLOUT or CHECKLIST, not just text. */
 const columnSchema = z.object({
@@ -285,6 +320,9 @@ export const blockSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("COLUMNS"),
     columns: z.array(columnSchema).min(2).max(4),
+    /** "center" lines the columns up on their middles, e.g. a short
+     * instruction beside a taller clip (D-179). Absent means top. */
+    verticalAlign: z.enum(COLUMN_VERTICAL_ALIGNMENTS).optional(),
   }),
 ]);
 

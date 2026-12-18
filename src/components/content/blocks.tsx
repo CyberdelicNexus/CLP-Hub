@@ -1,10 +1,11 @@
-import { Fragment } from "react";
+import { Fragment, type CSSProperties } from "react";
 import { Bookmark, CircleCheck, CircleHelp, Info, LifeBuoy, TriangleAlert } from "lucide-react";
-import type { BlockAlign, ContentBlock, ContentBody, TokenColor } from "@/domain/content";
+import { columnTracks, type BlockAlign, type ContentBlock, type ContentBody, type TokenColor } from "@/domain/content";
 import { parseMarkdown, type Inline } from "@/domain/markdown";
 import { inlineOfRichTextDoc } from "@/domain/rich-text";
 import type { RichTextBlockNode, RichTextDoc, RichTextInlineNode, TextColorToken } from "@/domain/rich-text";
 import { resolveVideoEmbed } from "@/domain/video";
+import { LoopingVideo } from "./looping-video";
 import { cn } from "@/lib/utils";
 
 /**
@@ -441,6 +442,22 @@ function Block({ block }: { block: ContentBlock }) {
       // deliberately-chosen video host's own embed product.
       const embed = resolveVideoEmbed(block.url);
 
+      if (embed.kind === "file" && block.loop) {
+        // No <figure>/<figcaption>: a looping clip reads like an image, and
+        // its caption is its description (the player's aria-label).
+        return (
+          <div className={cn("flex flex-col", MEDIA_ALIGN_CLASS[block.align])}>
+            {/* Keyed on both files so a changed file starts a fresh player. */}
+            <LoopingVideo
+              key={`${block.url} ${block.mobileUrl ?? ""}`}
+              url={block.url}
+              mobileUrl={block.mobileUrl}
+              description={block.caption}
+            />
+          </div>
+        );
+      }
+
       if (embed.kind === "file") {
         return (
           <figure className={cn("flex flex-col gap-2", MEDIA_ALIGN_CLASS[block.align])}>
@@ -530,10 +547,18 @@ function Block({ block }: { block: ContentBlock }) {
       );
 
     case "COLUMNS":
+      // One column on a phone, in the order written; side by side from `sm`
+      // up, in the chosen proportions (D-179).
       return (
-        <div className="flex flex-col gap-6 sm:flex-row">
+        <div
+          className={cn(
+            "grid gap-6 sm:[grid-template-columns:var(--column-tracks)]",
+            block.verticalAlign === "center" && "sm:items-center",
+          )}
+          style={{ "--column-tracks": columnTracks(block.columns) } as CSSProperties}
+        >
           {block.columns.map((col, i) => (
-            <div key={i} className="min-w-0 flex-1" style={{ flexBasis: `${col.width}%` }}>
+            <div key={i} className="min-w-0">
               <ContentBlocks body={col.blocks} />
             </div>
           ))}

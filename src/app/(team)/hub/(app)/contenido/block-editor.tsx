@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -58,6 +58,8 @@ import {
   BLOCK_ALIGNMENTS,
   BLOCK_TYPES,
   CALLOUT_TONES,
+  COLUMN_PRESETS,
+  columnTracks,
   DIVIDER_STYLES,
   DIVIDER_THICKNESSES,
   TOKEN_COLORS,
@@ -169,6 +171,11 @@ export interface Labels {
     md: string;
     url: string;
     caption: string;
+    loop: string;
+    loopDescription: string;
+    mobileUrl: string;
+    layout: string;
+    centerVertically: string;
     alt: string;
     title: string;
     description: string;
@@ -753,9 +760,65 @@ function InlineBlock({
       }
       return (
         <div className="space-y-3 rounded-2xl border border-dashed border-border p-3">
-          <div className="flex flex-col gap-4 sm:flex-row">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {columns.length === 2 ? (
+              <div role="group" aria-label={f.layout} className="flex flex-wrap items-center gap-1">
+                <span>{f.layout}</span>
+                {COLUMN_PRESETS.map(([a, b]) => {
+                  const active = columns[0].width === a && columns[1].width === b;
+                  return (
+                    <button
+                      key={`${a}-${b}`}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        onChange({
+                          ...columnsBlock,
+                          columns: [
+                            { ...columns[0], width: a },
+                            { ...columns[1], width: b },
+                          ],
+                        })
+                      }
+                      className={cn(
+                        "flex items-center gap-1 rounded-md border px-1.5 py-1",
+                        active ? "border-primary text-foreground" : "border-border hover:text-foreground",
+                      )}
+                    >
+                      {/* A tiny picture of the split, then its numbers. */}
+                      <span aria-hidden className="flex h-2.5 w-8 gap-px">
+                        <span className="rounded-[2px] bg-current opacity-60" style={{ flexGrow: a }} />
+                        <span className="rounded-[2px] bg-current opacity-30" style={{ flexGrow: b }} />
+                      </span>
+                      <span data-numeric>
+                        {a}/{b}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+            <label className="ml-auto flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={columnsBlock.verticalAlign === "center"}
+                onChange={(e) =>
+                  onChange({ ...columnsBlock, verticalAlign: e.target.checked ? "center" : undefined })
+                }
+                className="size-3.5 accent-primary"
+              />
+              {f.centerVertically}
+            </label>
+          </div>
+          <div
+            className={cn(
+              "grid gap-4 sm:[grid-template-columns:var(--column-tracks)]",
+              columnsBlock.verticalAlign === "center" && "sm:items-center",
+            )}
+            style={{ "--column-tracks": columnTracks(columns) } as CSSProperties}
+          >
             {columns.map((col, ci) => (
-              <div key={ci} className="min-w-0 flex-1 space-y-2" style={{ flexBasis: `${col.width}%` }}>
+              <div key={ci} className="min-w-0 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                   <label className="flex items-center gap-1">
                     <input
@@ -886,11 +949,30 @@ function MediaBlock({
             </>
           ) : null}
           {block.type === "VIDEO" ? (
-            <Input
-              value={block.caption ?? ""}
-              onChange={(e) => onChange({ ...block, caption: e.target.value })}
-              placeholder={f.caption}
-            />
+            <>
+              <Input
+                value={block.caption ?? ""}
+                onChange={(e) => onChange({ ...block, caption: e.target.value })}
+                placeholder={block.loop ? f.loopDescription : f.caption}
+              />
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={block.loop ?? false}
+                  onChange={(e) => onChange({ ...block, loop: e.target.checked || undefined })}
+                  className="size-4 accent-primary"
+                />
+                {f.loop}
+              </label>
+              {block.loop ? (
+                <Input
+                  value={block.mobileUrl ?? ""}
+                  // An empty field must leave the key out: "" is not a valid URL.
+                  onChange={(e) => onChange({ ...block, mobileUrl: e.target.value.trim() || undefined })}
+                  placeholder={f.mobileUrl}
+                />
+              ) : null}
+            </>
           ) : null}
           {block.type === "BOOKMARK" ? (
             <>

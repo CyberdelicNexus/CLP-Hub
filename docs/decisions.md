@@ -6899,6 +6899,152 @@ UTC the following morning (Vercel Hobby allows only daily crons).
   a quarter of an hour" after their time. GitHub can start a scheduled run a
   few minutes late; for exact timing, a paid scheduler is the next step.
 
+## D-178 · 2026-12-18 · Equipment pages: getting the headset ready and sending it back
+
+*The clip player, the clip files and the page layout were changed the same day by D-179.*
+
+The founder's document "Preparación y devolución" gives the text of two pages a
+participant reaches from the QR on the A5 card in the kit, and a set of short
+looping clips (Clear-Light-Videos-en-Bucle, version 1). The pages already
+existed with a title and no body: `/clearlight/estudio/preparacion-vr`
+("Prepara tus gafas") and `/clearlight/estudio/preparacion-equipo` (renamed
+"Devuelve el equipo"). The document proposed new `/estudio/equipo/...` paths;
+the founder chose these two instead.
+
+- **Looping clips.** A VIDEO block gains two optional fields: `loop` (play
+  muted, repeat, keep the native controls as the pause button) and
+  `mobileUrl` (the 4:5 file, picked by `<source media>` below the `sm`
+  breakpoint, in a 4:5 frame). Playback starts from script, not the
+  `autoplay` attribute, so a reader whose system asks for reduced motion
+  gets a still player. Both fields are optional, so every existing video and
+  the live renderer before this deploy read the same rows: an older build
+  drops the unknown keys and shows the 16:9 file with plain controls. The
+  Hub's video block has a checkbox and a field for them.
+- **Where the clips live.** In the `content-images` bucket under
+  `{studyId}/equipo/{portatil|movil}/`, uploaded by
+  `scripts/seed-equipment-pages.ts`, so they are served like the pages'
+  images and can be replaced without a deploy.
+- **How the text gets there.** The same script writes each page as a new
+  Spanish draft from its live version through the content services (audit
+  rows to `--actor`) and publishes only with `--publish`. Text is the
+  document's, word for word, in `scripts/equipment-pages/pages.ts`.
+- **Not done, and why.**
+  - The battery change is not folded away: there is no collapsible block.
+    It is an INFO callout titled "Si tienes que cambiar una pila AA", with
+    clip 04 after it.
+  - The kit illustration (charger, two spare batteries, the form) is not in
+    the zip. Clip 01 stands in, and step 1 says "compáralo con esta lista"
+    instead of "con la ilustración" until it arrives.
+  - Step 5 (Wi-Fi, Anuma XR, the three lights) is text only until the real
+    headset screenshots exist.
+  - No official pickup link yet, so step 4 of the return page shows only the
+    help line, as the document asks. `--pickup-url=` adds the button and the
+    paragraph about choosing a date.
+  - Galician versions are not written; the pages show the Spanish one with
+    the usual note.
+  - Clip 16 ("Reúne todo lo que recibiste") is in the zip but not in the
+    document's table, so it is not used.
+
+
+## D-179 · 2026-12-18 · Looping clips behave like GIFs; columns get presets; the clips are cut out of their frame
+
+The founder, on seeing D-178's pages: the 3-second clips should loop like GIFs,
+with no player; and pages like these need columns in different proportions, so
+instructions sit on one side and pictures on the other.
+
+- **GIF behaviour, MP4 files.** Converting to GIF was measured and not done:
+  clip 04 is 235 KB as MP4 and 4.6 MB as a GIF (clip 02: 43 KB against
+  648 KB), so a page would weigh 15–20 MB on a phone instead of about 1 MB,
+  with colour lost to a 128–256 colour palette. A looping clip is now a muted
+  `<video>` with no controls that starts and repeats on its own, so it looks
+  and acts like a GIF. One transparent button covers it: click, tap, Enter or
+  Space pause and resume, and a small play/pause icon shows while paused and
+  on hover or focus (moving content longer than 5 seconds needs a way to stop
+  it, WCAG 2.2.2). Its label comes from `LOOP_CLIP_COPY`, in the language of
+  the content around it. With reduced motion, or when the browser refuses to
+  start it (iOS Low Power Mode), it shows the first frame and the play icon.
+  The caption is now the clip's description (its `aria-label`), not visible
+  text, as alt text is for an image.
+- **The clips are cut out of their frame.** Each clip in the zip is a 4:3
+  drawing inside a navy frame; in the 4:5 phone files the drawing was often
+  under half the picture. `scripts/equipment-pages/crop-clips.py` finds the
+  drawing in each 16:9 file with ffmpeg's cropdetect, frames it 4:3 (padding
+  with the same navy when the drawing is narrower or wider) and writes a
+  640×480 silent MP4 (25–260 KB). One file per clip now serves every width, so
+  the pages no longer use `mobileUrl`; the field stays for other clips. A
+  single-file clip is shown in its own proportions (from its metadata,
+  starting at 4:3), never cropped by the frame. Files live under
+  `{studyId}/equipo/4x3/`; the first upload's `portatil/` and `movil/` files
+  were deleted, nothing pointed at them any more.
+- **Columns.** COLUMNS already existed with free widths. It now renders as a
+  CSS grid with the widths as fractions, so a 60/40 split is exactly 60/40
+  whatever the gap (the flex-basis version over-filled and shrank). New
+  optional `verticalAlign: "center"`. The editor offers 50/50, 60/40, 40/60,
+  67/33 and 33/67 as one-click buttons with a small picture of the split,
+  next to the per-column number fields, and a "Centrar en vertical" box.
+- **The two pages** now put each instruction in a 60 % column and its clip in
+  a 40 % one, centred vertically; on a phone they stack, instruction first.
+  Step 4's paragraph is split in two at a sentence so clips 09 and 10 each
+  sit beside the sentence they show. Step 5 (no clips yet) and the closing
+  boxes stay full width.
+
+
+## D-180 · 2026-12-18 · The clips' indications are redrawn so they stand out
+
+*The orange was replaced by brand teal the same day (D-181).*
+
+The founder: the circles in the clips (step 4 first, then the others) were too
+pale and dissolved into the violet background. Clip 03 showed the controllers
+wrong, and clips 06/15 the wrong strap; the founder sent corrected pictures for
+both.
+
+- The six "indication" clips (01, 03, 05, 06/15, 09, 14) are re-rendered by
+  `scripts/equipment-pages/marks.py` from their clean first frame (or the new
+  picture), not edited from the old video. Each mark is a saturated orange
+  ring (brand `chart-4` family, the orange of the illustrations' leaves) with
+  a light inner edge, an orange bloom that shows on violet and a soft dark
+  halo that shows on the white headset. It pops in, breathes, sends two tap
+  ripples and fades, so each loop starts and ends on the clean picture.
+  Step 4's volume clip keeps its + / − badges, now orange; the space clip
+  (05) highlights each list row with an orange outline and a glowing dot.
+- Clip 03 is drawn over the founder's new controllers picture, a ring on
+  each controller in turn. Clips 06 and 15 (one file) use the new headset
+  picture, ring on the power button. Both at 1024x768, sharper than the zip.
+- Positions of the old marks were measured by differencing the zip's frames
+  against the first one; specs are in `scripts/equipment-pages/marks/`.
+- The Kling clips (02, 04, 07, 10, 17, 18, 20) have no drawn marks and are
+  unchanged.
+- Uploaded as a new set, `{studyId}/equipo/4x3-v2/` (`--set=4x3-v2`), since
+  the files are cached for a year; the `4x3/` set was deleted after the
+  drafts pointed at the new one.
+
+
+## D-181 · 2026-12-18 · Indications in brand teal; the Elite strap steps with clip 07 in three scenes
+
+- **Teal, not orange.** The founder found D-180's orange too aggressive and
+  asked for the brand's colours (teal, turquoise or white). The rings are now
+  brand `chart-3` teal, a little brighter (`#58E2CA` stroke, `#48D6BE` bloom),
+  with a white inner edge; the navy halo stays so they still read on the white
+  headset. Badges and the space clip's row highlights follow. Uploaded as
+  `equipo/4x3-v3/`; `4x3-v2/` deleted.
+- **Step 4 rewritten** with the founder's text for the Elite strap: the
+  power-on line beside clip 06, then "Ponte las gafas y ajusta la correa
+  Elite" as four numbered TECHNICAL_STEP blocks (first sentence bold, the rest
+  below; the Markdown subset cannot start a list at 3, and the steps sit in
+  three rows), then "Selecciona con el gatillo" with the wrist straps and the
+  trigger, beside clips 09 and 10.
+- **Clip 07 (version 2)** is one 10.6 s clip of three scenes with their own
+  captions. It is cut at the scene changes (3.42 s and 6.83 s, found from the
+  caption area changing) into 07a (putting it on), 07b (the back wheel) and
+  07c (the top velcro), each cropped from the 4:5 file to the drawing alone
+  (346x456, the 4:5 file shows it larger than the 16:9 one) and made to loop
+  without a jump by cross-fading its last 0.4 s into its first. Step 1 and 2
+  share 07a; 3 has 07b; 4 has 07c. The written captions are dropped: the page
+  carries the text.
+- Clip ids in `scripts/equipment-pages/pages.ts` are now the file-name prefix
+  as a string ("02", "07a").
+
+
 ## Open questions for researchers
 
 - D-136: the AnumaXR download link and unlock code for messages 24 and 25 —

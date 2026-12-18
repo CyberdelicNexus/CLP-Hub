@@ -26,6 +26,10 @@ Each page can also be written in Galician (`gl`; `content_versions.locale` is th
 
 Body format: a JSON array of typed blocks (TEXT, VIDEO, IMAGE, CHECKLIST, CALLOUT, CONTEMPLATION, BUTTON, TECHNICAL_STEP, SUPPORT_BOX). Not a page builder.
 
+A VIDEO block pointing at a video file can be marked as a looping clip (`loop`): a short silent clip shown like an animated image next to the step it shows — no player, muted, repeating on its own, with one button over it to pause and resume, and still for readers who ask for reduced motion. Its caption becomes its description for screen readers. It is shown in the file's own proportions; an optional portrait (4:5) file (`mobileUrl`) is used wherever the clip is narrow. A video file, not a GIF: the same clip as a GIF is 10–20 times heavier and cannot be paused. See D-178, D-179.
+
+A COLUMNS block (two to four columns, one level deep) puts blocks side by side from the `sm` breakpoint up, in the widths chosen (any 10–100 each, kept as proportions; the editor offers 50/50, 60/40, 40/60, 67/33 and 33/67 as one click), and can centre its columns vertically (`verticalAlign`). On a phone the columns stack in the order written.
+
 Text-bearing blocks carry a small Markdown subset — bold, italic, inline code, links, paragraphs, lists. It is parsed to a typed token tree and rendered as React elements: **no HTML string is ever produced**, so there is no sanitiser in the path and raw HTML an author types appears as literal text (D-027). Link and media URLs are scheme-checked on save and on render.
 
 Authors currently edit the block JSON with live validation and a preview; a block-by-block editor is a follow-up (D-029).
