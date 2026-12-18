@@ -7,7 +7,8 @@ import { publicEnv } from "@/config/public-env";
  * Supabase client for Server Components, Server Functions and Route Handlers.
  * Used for staff authentication, and — as of the content-images bucket,
  * 2026-09-29 — cookie-authenticated Storage uploads
- * (contenido/actions.ts's `uploadContentImageAction`). Everything else that
+ * (contenido/actions.ts's `prepareContentImageUploadAction`, which signs
+ * the upload the browser then sends). Everything else that
  * is "data access" still goes through src/db; Storage has no Drizzle
  * equivalent, so it is the one exception.
  */

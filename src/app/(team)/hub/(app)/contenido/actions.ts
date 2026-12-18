@@ -355,21 +355,34 @@ const ALLOWED_IMAGE_TYPES: Record<string, string> = {
 };
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-export type UploadImageResult = { url: string; error?: undefined } | { url?: undefined; error: string };
+export type PrepareImageUploadResult =
+  | { uploadUrl: string; url: string; error?: undefined }
+  | { uploadUrl?: undefined; url?: undefined; error: string };
 
 /**
- * Uploads a staff-picked image file to the `content-images` Supabase Storage
- * bucket (supabase/migrations/0025_content_images_bucket.sql) and returns its
- * public URL — called directly from a client component (not through
- * `useActionState`; there's no form/prev-state here, just "upload this one
- * file"), unlike every other action in this file. Validates type and size
- * server-side before ever calling Storage: client-side validation is a UX
- * nicety, not a boundary anything here relies on. Uses
- * `createSupabaseServerClient()` (cookie-authenticated as the calling staff
- * member, anon key only) rather than a service-role client — the bucket's
- * RLS policies are the actual gate, scoped by role and by study.
+ * Step one of a staff image upload to the `content-images` Supabase Storage
+ * bucket (supabase/migrations/0025_content_images_bucket.sql): checks the
+ * caller may manage content and that the file it describes is an allowed
+ * image under 5 MB, then returns a single-use signed upload URL for a fresh
+ * path and the public URL the image will have. The browser sends the file
+ * to the signed URL itself (`image-upload-button.tsx`).
+ *
+ * The file used to travel through this action, but Server Actions cap a
+ * request at 1 MB (Next.js `serverActions.bodySizeLimit`; Vercel functions at
+ * 4.5 MB), so most photos were refused before the action ran and the button
+ * spun forever. Uploading straight to Storage avoids both limits and a hop.
+ *
+ * Uses `createSupabaseServerClient()` (cookie-authenticated as the calling
+ * staff member, anon key only) rather than a service-role client: Storage
+ * checks the bucket's insert policy, scoped by role and by study, when it
+ * signs the URL. Type and size are checked here and again by the browser;
+ * the size is the one the browser reports, and the signed URL only ever
+ * writes this one new path.
  */
-export async function uploadContentImageAction(formData: FormData): Promise<UploadImageResult> {
+export async function prepareContentImageUploadAction(file: {
+  type: string;
+  size: number;
+}): Promise<PrepareImageUploadResult> {
   const ctx = await getStudyContext();
   if (!ctx) return { error: "forbidden" };
   try {
@@ -378,25 +391,22 @@ export async function uploadContentImageAction(formData: FormData): Promise<Uplo
     return { error: "forbidden" };
   }
 
-  const file = formData.get("file");
-  if (!(file instanceof File)) return { error: "invalid" };
-  const ext = ALLOWED_IMAGE_TYPES[file.type];
+  const parsed = z.object({ type: z.string(), size: z.number().int().positive() }).safeParse(file);
+  if (!parsed.success) return { error: "invalid" };
+  const ext = ALLOWED_IMAGE_TYPES[parsed.data.type];
   if (!ext) return { error: "unsupportedType" };
-  if (file.size > MAX_IMAGE_BYTES) return { error: "tooLarge" };
+  if (parsed.data.size > MAX_IMAGE_BYTES) return { error: "tooLarge" };
 
   const path = `${ctx.study.id}/${crypto.randomUUID()}.${ext}`;
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.storage.from("content-images").upload(path, file, {
-    contentType: file.type,
-    upsert: false,
-  });
-  if (error) {
-    logger.error({ event: "content.image_upload.failed", err: error.message }, "image upload failed");
+  const bucket = supabase.storage.from("content-images");
+  const { data, error } = await bucket.createSignedUploadUrl(path);
+  if (error || !data) {
+    logger.error({ event: "content.image_upload.failed", err: error?.message }, "image upload could not be signed");
     return { error: "failed" };
   }
 
-  const { data } = supabase.storage.from("content-images").getPublicUrl(path);
-  return { url: data.publicUrl };
+  return { uploadUrl: data.signedUrl, url: bucket.getPublicUrl(path).data.publicUrl };
 }
 
 export async function createDraftAction(

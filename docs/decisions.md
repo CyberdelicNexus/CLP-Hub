@@ -7092,6 +7092,36 @@ both.
   folder under new names. The clip of D-182 (`11-conecta-al-wifi.mp4`) is no
   longer used and is deleted from storage once this version is live.
 
+## D-184 · 2026-12-18 · Hub image uploads go straight from the browser to Storage
+
+- **The problem.** The founder: uploading a cover image in the Hub "takes
+  ages". The file was sent through a Server Action
+  (`uploadContentImageAction`), and Next.js refuses any Server Action request
+  over 1 MB (`serverActions.bodySizeLimit`; Vercel functions stop at 4.5 MB
+  anyway). The refusal rejected the button's promise, nothing caught it, and
+  the spinner never stopped. Only one image (168 KB) had ever been uploaded
+  to the bucket; every ordinary photo failed this way.
+- **The fix.** `prepareContentImageUploadAction` checks `content.manage`,
+  the type and the 5 MB cap, then asks Storage for a single-use signed upload
+  URL for a fresh `{studyId}/{uuid}.{ext}` path, still with the staff
+  member's cookie-authenticated anon-key client: Storage checks the bucket's
+  insert policy when it signs (a call without a staff session is refused,
+  "new row violates row-level security policy"), so the RLS gate of D-095
+  (migration 0025) is unchanged. The browser then PUTs the file to that URL
+  itself; no file passes through the app. A failure of any step now shows
+  the "Could not upload" message and stops the spinner.
+- **Large photos are shrunk in the browser first**: over 2400 px on the long
+  side or over 1.5 MB, they are scaled to 2400 px and re-encoded as WebP
+  (JPEG where the browser cannot encode WebP), kept only if smaller. A
+  9.6 MB, 5000 px test photo became 400 KB in about a second. GIFs are sent
+  as they are (they may be animated). 2400 px stays sharp as a full-width
+  cover on a large screen. Raising `bodySizeLimit` instead was rejected: it
+  would still stop at Vercel's 4.5 MB and keep the extra hop.
+- Not verified with a real staff session in a browser (no staff password
+  here); the pieces were checked one by one: signed upload of a 3 MB file
+  without an API key (200, then removed), the RLS refusal above, and the
+  shrink step in Chrome.
+
 ## Open questions for researchers
 
 - D-136: the AnumaXR download link and unlock code for messages 24 and 25 —
