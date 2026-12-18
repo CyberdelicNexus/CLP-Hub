@@ -7047,6 +7047,8 @@ both.
 
 ## D-182 · 2026-12-18 · Step 5 (Wi-Fi): the founder's text beside one screen recording
 
+*Replaced by D-183: one screenshot per step, the recording taken off the page.*
+
 - The founder sent step 5's final text and a 26 s screen recording
   ("Clear-Light-Conectar-Wi-Fi.mp4", 1024x1024): the "Sin conexión Wi-Fi"
   notice, the network list, the keyboard, the green confirmation, then "Anuma
@@ -7065,6 +7067,30 @@ both.
   `row()` takes the split as an optional third argument.
 - Uploaded into the existing `equipo/4x3-v3/` folder: it is a new file name,
   so no cached copy can be stale.
+
+## D-183 · 2026-12-18 · Step 5 (Wi-Fi): one screenshot beside each step
+
+- The founder, after D-182 went live: one recording of the whole Wi-Fi flow
+  does not work, it is too many steps in one video. Sent instead
+  "Clear-Light-Capturas-Wi-Fi.zip": five headset screenshots, one per step
+  ("Sin conexión Wi-Fi", the network list, the keyboard, the Conectar button,
+  the green confirmation).
+- **Layout:** the intro and "Si ves el aviso Sin conexión Wi-Fi…" full width;
+  then four TECHNICAL_STEP rows, each beside its screenshot, like step 4
+  (first sentence in bold, the rest below); then the confirmation sentence
+  beside the confirmation screenshot; then the weak-signal and three-lights
+  lines full width. The rows are 50/50, not 60/40: at 40% the headset's text
+  was too small to read.
+- **The screenshots are framed, not cropped.** The IMAGE block always shows a
+  16:9 box and crops what does not fit, and the screenshots run from tall
+  (376x411) to a thin strip (697x215). `scripts/equipment-pages/frame-screenshots.py`
+  sets each one whole on a 1280x720 frame of its own border colour, edges
+  feathered, as WebP (11 to 33 KB). Changing the IMAGE block to keep an
+  image's own proportions was not needed for this.
+- The seed script now uploads images too (.webp, .png, .jpg, by file-name
+  prefix like the clips: "wifi1" to "wifi5"), into the same `equipo/4x3-v3/`
+  folder under new names. The clip of D-182 (`11-conecta-al-wifi.mp4`) is no
+  longer used and is deleted from storage once this version is live.
 
 ## Open questions for researchers
 

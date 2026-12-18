@@ -5,10 +5,12 @@
  *
  * Text and clip placement: ./equipment-pages/pages.ts.
  *
- * 1. Uploads the clips the pages use to the public `content-images` bucket,
- *    under {studyId}/equipo/<--set>/ (default "4x3"). --clips is a folder of the clips already cut
- *    to their illustration by ./equipment-pages/crop-clips.py (D-179), named
- *    as in the zip ("02-carga-las-gafas.mp4"). Re-uploading overwrites the
+ * 1. Uploads the clips and images the pages use to the public `content-images`
+ *    bucket, under {studyId}/equipo/<--set>/ (default "4x3"). --clips is a
+ *    folder of the clips already cut to their illustration by
+ *    ./equipment-pages/crop-clips.py (D-179), named as in the zip
+ *    ("02-carga-las-gafas.mp4"), and of the Wi-Fi screenshots on their 16:9
+ *    frame (D-183, "wifi1-elegir-red-wifi.webp"; .mp4, .webp, .png or .jpg). Re-uploading overwrites the
  *    same paths, so a changed set of clips needs a new --set name: the files
  *    are cached for a year.
  * 2. For each page, makes a new Spanish draft from the live version and saves
@@ -33,6 +35,19 @@ import path from "node:path";
 
 loadEnv({ path: ".env.local" });
 loadEnv();
+
+/** The files the pages can use, by extension, with the type they are served as. */
+const MEDIA_TYPES: Record<string, string> = {
+  ".mp4": "video/mp4",
+  ".webp": "image/webp",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+};
+
+function mediaType(file: string): string | undefined {
+  const ext = file.toLowerCase().slice(file.lastIndexOf("."));
+  return Object.hasOwn(MEDIA_TYPES, ext) ? MEDIA_TYPES[ext] : undefined;
+}
 
 function arg(name: string): string | undefined {
   const prefix = `--${name}=`;
@@ -66,11 +81,11 @@ async function main() {
   if (!actor) throw new Error(`No staff user with email ${actorEmail}.`);
   const base = { studyId: study.id, actorId: actor.id };
 
-  // 1 · Find each clip by its prefix ("02" in "02-carga-...mp4", "07a").
+  // 1 · Find each clip or image by its prefix ("02" in "02-carga-...mp4", "07a", "wifi1").
   const ids = [...new Set<string>(Object.values(CLIPS_USED).flat())];
   const files = new Map<string, { name: string; file: string }>();
   if (!existsSync(clipsDir)) throw new Error(`No folder ${clipsDir}.`);
-  const names = readdirSync(clipsDir).filter((f) => f.endsWith(".mp4"));
+  const names = readdirSync(clipsDir).filter((f) => mediaType(f));
   for (const n of ids) {
     const name = names.find((f) => f.startsWith(`${n}-`));
     if (!name) throw new Error(`Clip ${n}: not in ${clipsDir}.`);
@@ -136,14 +151,14 @@ async function main() {
   }
 
   if (dryRun) {
-    console.log(`\nDry run: ${files.size} clips and ${plans.length} drafts would be written; nothing written.`);
+    console.log(`\nDry run: ${files.size} clips and images and ${plans.length} drafts would be written; nothing written.`);
     return;
   }
 
-  // 3 · Upload the clips.
+  // 3 · Upload the clips and images.
   for (const f of files.values()) {
     const { error } = await bucket.upload(objectPath(f.name), readFileSync(f.file), {
-      contentType: "video/mp4",
+      contentType: mediaType(f.name),
       cacheControl: "31536000",
       upsert: true,
     });
