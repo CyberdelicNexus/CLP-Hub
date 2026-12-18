@@ -44,13 +44,14 @@ export type ClipLookup = (id: string) => Clip;
  * Every clip shows its drawing alone, with no band around it, in the
  * proportions the drawing has; the player takes them from the file (D-185).
  * Clips 02, 04, 09 and 10 come from the zip's vertical (movil) files, like
- * 07. Clip 04 holds two scenes framed differently (opening the controller and
- * changing the battery is wide, closing the cover is tall), so it is cut into
- * 04a and 04b rather than squeezed into one frame. Clip 05 keeps the wide
- * picture with its list, filling the whole frame.
+ * 07. Clip 04 stays one clip although its two scenes are framed differently
+ * (opening the controller and changing the battery is wide, closing the
+ * cover is tall): both are cut to the same square, which holds all of each
+ * scene's action (D-186). Clip 05 keeps the wide picture with its list,
+ * filling the whole frame.
  */
 export const CLIPS_USED = {
-  "preparacion-vr": ["01", "02", "03", "04a", "04b", "05", "06", "07a", "07b", "07c", "09", "10", "wifi1", "wifi2", "wifi3", "wifi4", "wifi5", "14"],
+  "preparacion-vr": ["01", "02", "03", "04", "05", "06", "07a", "07b", "07c", "09", "10", "wifi1", "wifi2", "wifi3", "wifi4", "wifi5", "14"],
   "preparacion-equipo": ["15", "17", "18", "20"],
 } as const;
 
@@ -214,8 +215,10 @@ export function equipmentPages(clip: ClipLookup, pickupUrl?: string): EquipmentP
             ),
           ],
           [
-            video("04a", "Unas manos pulsan el botón de la tapa del mando, la retiran y cambian la pila AA."),
-            video("04b", "Unas manos colocan la tapa sobre sus guías y la deslizan hasta que encaja."),
+            video(
+              "04",
+              "Unas manos pulsan el botón de la tapa del mando, la retiran, cambian la pila AA y vuelven a deslizar la tapa hasta que encaja.",
+            ),
           ],
         ),
 

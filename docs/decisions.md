@@ -7140,7 +7140,7 @@ both.
   07 (D-181): 02 at 444x600, 10 at 270x360, 09 at 288x280 rendered at
   576x560 with its teal ring redrawn over the vertical file's first frame
   (`frames/09m-0.png`).
-- **Clip 04 is two clips.** Its first scene (pressing the button, taking the
+- **Clip 04 is two clips** *(replaced by D-186: one clip again, square)*. Its first scene (pressing the button, taking the
   cover off, changing the battery) is wide and uses the whole width, so it
   cannot be made tall without cutting the hand and the battery; its second
   (closing the cover) is tall. 04a (0 to 6.70 s, 480x362) and 04b (6.80 to
@@ -7153,6 +7153,24 @@ both.
   the teal renders), so no clip on either page has a band.
 - Uploaded as a new folder, `equipo/v4/` (the files are cached for a year).
   `4x3-v3/` is deleted once this version is live.
+
+## D-186 · 2026-12-18 · The battery clip is one clip again, in a square
+
+- The founder, on D-185: the battery sequence must stay one video, not a
+  wide clip for taking the cover off and a tall one for putting it back.
+- **Both scenes share one square frame.** The wide scene (pressing the
+  button, taking the cover off, changing the battery) is cut to a 362 px
+  square from x 118, which still holds the button, the cover, the battery and
+  both hands in every frame (checked at 2 frames a second); the tall scene
+  (closing the cover) to a 444 px square from y 56, which keeps the whole
+  controller and both hands and leaves out only the sleeves at the bottom.
+  Both at 444x444, from the vertical file, joined by a 0.3 s cross-fade, and
+  looping with a 0.4 s cross-fade into the start: 9.3 s, no band, one frame
+  from start to end. Back beside the battery callout as `04`.
+- A square is the one shape both scenes fit without bands and without
+  cutting the action: the wide scene cannot be made tall (the hand and the
+  battery reach its right edge) and the tall scene cannot be made wide
+  without losing the top of the controller.
 
 ## Open questions for researchers
 
