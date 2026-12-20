@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { NextRequest } from "next/server";
 import nextConfig from "../next.config";
@@ -37,7 +37,7 @@ import {
 } from "@/domain/mirror";
 import { FLOW_FRAG, PICTURE_FRAG, SMOKE_FRAG } from "@/components/meditate/mirror/shaders";
 import { MIRROR_PATH, MIRROR_RETURN } from "@/domain/navigation";
-import { ENGINE_NOTE, FACE_MODEL, MEDIAPIPE_WASM, POSE_MODEL, SEGMENTER_MODEL } from "@/components/meditate/mirror/camera";
+import { DOWNLOAD_BYTES, ENGINE_NOTE, FACE_MODEL, MEDIAPIPE_WASM, POSE_MODEL, SEGMENTER_MODEL } from "@/components/meditate/mirror/camera";
 import { DEFAULT_SETTINGS, parseSettings, toSearch } from "@/domain/breathing";
 import { GET as switchLanguage } from "@/app/(public)/clearlight/idioma/[locale]/route";
 
@@ -159,6 +159,16 @@ describe("the breathing mirror (D-177)", () => {
       expect(keys(MIRROR_COPY[locale])).toEqual(spanish);
       for (const text of Object.values(MIRROR_COPY[locale].camera)) expect(text.trim()).not.toBe("");
     }
+  });
+
+  it("knows the size of every file the body's tracking downloads, to show how far it has come (D-194)", () => {
+    const onDisk = (url: string) =>
+      url.startsWith(`${MEDIAPIPE_WASM}/`)
+        ? join(process.cwd(), "node_modules/@mediapipe/tasks-vision/wasm", url.slice(MEDIAPIPE_WASM.length + 1))
+        : join(process.cwd(), "public", url);
+    expect(Object.keys(DOWNLOAD_BYTES)).toEqual(expect.arrayContaining([POSE_MODEL, SEGMENTER_MODEL]));
+    for (const [url, bytes] of Object.entries(DOWNLOAD_BYTES)) expect(statSync(onDisk(url)).size).toBe(bytes);
+    for (const locale of PUBLIC_LOCALES) expect(MIRROR_COPY[locale].camera.loading).toContain("{n}");
   });
 
   it("serves the models from this site, and the runtime is copied there before dev and build", () => {

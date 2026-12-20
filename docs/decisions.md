@@ -7518,6 +7518,31 @@ both.
 - The page itself is still unlisted and Spanish first; only its address is
   in English, as asked.
 
+## D-194 · 2026-12-20 · The mirror tells how far its first download has come, and tracks the body first
+
+- The founder, on the live mirror: the body is not tracked. Nothing was
+  missing; every file was served. On a first visit the page needs about
+  13 MB (MediaPipe's engine 3.3 MB compressed, the pose model 5.6 MB, the face
+  model 3.7 MB, the outline 0.25 MB), and Vercel's Paris edge sent these large
+  files at about 200 KB/s on one connection (the same line took 10 MB in
+  under 2 s from elsewhere). The live page took about 90 s to be ready, with
+  "Preparando el espejo…" and no sign of progress, so it looked broken.
+- **The body first.** The page now fetches the engine, the pose model and the
+  outline model itself, counting the bytes; the models go to MediaPipe as
+  buffers, and the engine fetch only fills the browser's cache, which
+  MediaPipe then reads (so it is downloaded once). The mirror is ready as soon
+  as those are in; the face model loads afterwards and the head wrap
+  (D-192) joins when it arrives.
+- **A number while it loads.** "Preparando el espejo… 45 %" (and in English
+  and Galician), from the bytes received against each file's size
+  (`DOWNLOAD_BYTES`, checked by a test against the files themselves).
+- Measured on the production build with the browser held to 220 KB/s: ready
+  after 50 s instead of 69 s on a first visit, the face model 30 s later; a
+  return visit is ready in 2 s, from the browser's cache. No console errors.
+- Not done: a faster host for the large files. If team members see the same
+  speed, the next step is to put the models where large files arrive faster;
+  the page's `connect-src` would then have to name that host.
+
 ## Open questions for researchers
 
 - D-136: the AnumaXR download link and unlock code for messages 24 and 25 —
@@ -7531,10 +7556,10 @@ both.
 - D-137: a booked screening cannot be rescheduled from its card, and a second
   screening cannot be booked there; both still happen on the participant page.
 
-- D-177: before the breathing mirror is linked from anywhere, should the
-  privacy policy say that the page uses the camera only in the visitor's
-  browser, with nothing recorded or sent? We process nothing, but a visitor
-  may still expect to read about it there.
+- D-177: the privacy policy will say that the mirror uses the camera only in
+  the visitor's browser, with nothing recorded or sent; the founder: add it
+  when the mirror is ready to share beyond the team (for now it is for the
+  team only, unlisted). Write the policy text before linking the page.
 
 - The breathing guide now keeps two things in the visitor's browser storage
   when a facilitator uses them (D-120): the panel mode and named saved

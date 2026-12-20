@@ -21,6 +21,8 @@ export interface MirrorCopy {
     /** Under the button: what happens to the image. */
     privacy: string;
     starting: string;
+    /** While the first visit downloads the body's tracking: "{n}" is the percent so far (D-194). */
+    loading: string;
     denied: string;
     unavailable: string;
     /** The pose model could not load: the light breathes in the centre instead. */
@@ -60,6 +62,7 @@ export const MIRROR_COPY: Record<PublicLocale, MirrorCopy> = {
       unnamed: "Cámara {n}",
       privacy: "La imagen se queda en tu dispositivo: no se graba ni se envía.",
       starting: "Preparando el espejo…",
+      loading: "Preparando el espejo… {n} %",
       denied: "Sin acceso a la cámara. La luz respirará en el centro.",
       unavailable: "Este navegador no puede usar la cámara aquí. La luz respirará en el centro.",
       failed: "No se ha podido preparar el espejo. La luz respirará en el centro.",
@@ -109,6 +112,7 @@ export const MIRROR_COPY: Record<PublicLocale, MirrorCopy> = {
       unnamed: "Camera {n}",
       privacy: "The image stays on your device: it is never recorded or sent.",
       starting: "Preparing the mirror…",
+      loading: "Preparing the mirror… {n}%",
       denied: "No access to the camera. The light will breathe in the centre.",
       unavailable: "This browser cannot use the camera here. The light will breathe in the centre.",
       failed: "The mirror could not be prepared. The light will breathe in the centre.",
@@ -158,6 +162,7 @@ export const MIRROR_COPY: Record<PublicLocale, MirrorCopy> = {
       unnamed: "Cámara {n}",
       privacy: "A imaxe queda no teu dispositivo: non se grava nin se envía.",
       starting: "Preparando o espello…",
+      loading: "Preparando o espello… {n} %",
       denied: "Sen acceso á cámara. A luz respirará no centro.",
       unavailable: "Este navegador non pode usar a cámara aquí. A luz respirará no centro.",
       failed: "Non se puido preparar o espello. A luz respirará no centro.",

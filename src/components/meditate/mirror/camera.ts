@@ -26,6 +26,8 @@ export type TrackingStatus = "idle" | "loading" | "ready" | "failed";
 export interface MirrorSnapshot {
   camera: CameraStatus;
   tracking: TrackingStatus;
+  /** How much of what the body's tracking needs has arrived while it loads, in whole percent. */
+  loaded: number;
   framing: Framing;
   /** The cameras the person can choose, known once the camera is allowed. */
   devices: readonly CameraOption[];
@@ -60,18 +62,65 @@ async function quietly<T>(make: () => Promise<T>): Promise<T> {
   }
 }
 
-interface Models {
-  pose: PoseLandmarker;
-  segmenter: ImageSegmenter | null;
-  face: FaceLandmarker | null;
+/**
+ * The size of each file the body's tracking needs, as it arrives (D-194):
+ * from them the page tells how far the first visit's download has come. On a
+ * slow connection it is a minute or more, and without a number it looks
+ * stuck. The test checks these against the files themselves.
+ */
+export const DOWNLOAD_BYTES: Readonly<Record<string, number>> = {
+  [`${MEDIAPIPE_WASM}/vision_wasm_internal.wasm`]: 11510753,
+  [`${MEDIAPIPE_WASM}/vision_wasm_nosimd_internal.wasm`]: 10706889,
+  [POSE_MODEL]: 5777746,
+  [SEGMENTER_MODEL]: 249537,
+};
+
+/** Fetches each file whole, telling the bytes as they come. */
+async function download(urls: readonly string[], progress: (fraction: number) => void): Promise<Uint8Array[]> {
+  const total = urls.reduce((sum, url) => sum + (DOWNLOAD_BYTES[url] ?? 0), 0);
+  let done = 0;
+  return Promise.all(
+    urls.map(async (url) => {
+      const response = await fetch(url);
+      if (!response.ok || !response.body) throw new Error(`${url}: ${response.status}`);
+      const reader = response.body.getReader();
+      const parts: Uint8Array[] = [];
+      let size = 0;
+      for (;;) {
+        const { done: end, value } = await reader.read();
+        if (end) break;
+        parts.push(value);
+        size += value.length;
+        done += value.length;
+        if (total) progress(Math.min(done / total, 1));
+      }
+      const whole = new Uint8Array(size);
+      let at = 0;
+      for (const part of parts) {
+        whole.set(part, at);
+        at += part.length;
+      }
+      return whole;
+    }),
+  );
 }
 
-async function loadModels(): Promise<Models> {
-  const { FaceLandmarker, FilesetResolver, ImageSegmenter, PoseLandmarker } = await import("@mediapipe/tasks-vision");
+type Vision = typeof import("@mediapipe/tasks-vision");
+type Fileset = Awaited<ReturnType<Vision["FilesetResolver"]["forVisionTasks"]>>;
+
+/**
+ * The body first: the engine, the pose and the outline, counted as they come.
+ * The engine is fetched here only so that the browser keeps it; MediaPipe then
+ * reads it from there. The models go to MediaPipe as they are.
+ */
+async function loadBody(progress: (fraction: number) => void) {
+  const vision = await import("@mediapipe/tasks-vision");
+  const { FilesetResolver, ImageSegmenter, PoseLandmarker } = vision;
   const files = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM);
+  const [, poseModel, segmenterModel] = await download([files.wasmBinaryPath, POSE_MODEL, SEGMENTER_MODEL], progress);
   const pose = (delegate: "GPU" | "CPU") =>
     PoseLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: POSE_MODEL, delegate },
+      baseOptions: { modelAssetBuffer: poseModel, delegate },
       runningMode: "VIDEO",
       numPoses: 1,
     });
@@ -80,13 +129,21 @@ async function loadModels(): Promise<Models> {
   // The selfie segmenter is small (256 × 256), so the CPU costs a few
   // milliseconds; the pose model alone would cost 20-35 ms there.
   const segmenter = ImageSegmenter.createFromOptions(files, {
-    baseOptions: { modelAssetPath: SEGMENTER_MODEL, delegate: "CPU" },
+    baseOptions: { modelAssetBuffer: segmenterModel, delegate: "CPU" },
     runningMode: "VIDEO",
     outputConfidenceMasks: true,
     outputCategoryMask: false,
   }).catch(() => null);
-  // The head's pose is a nicety: without it the smoke on the head is the body's.
-  const faceModel = (delegate: "GPU" | "CPU") =>
+  // The GPU is far quicker for the pose; some devices refuse it, and the CPU still keeps up at the small size we give it.
+  return { pose: await pose("GPU").catch(() => pose("CPU")), segmenter: await segmenter, vision, files };
+}
+
+/**
+ * The head's pose is a nicety: without it the smoke on the head is the body's.
+ * It loads once the body is tracked, so it never holds the mirror back.
+ */
+async function loadFace({ FaceLandmarker }: Vision, files: Fileset): Promise<FaceLandmarker | null> {
+  const make = (delegate: "GPU" | "CPU") =>
     FaceLandmarker.createFromOptions(files, {
       baseOptions: { modelAssetPath: FACE_MODEL, delegate },
       runningMode: "VIDEO",
@@ -94,11 +151,9 @@ async function loadModels(): Promise<Models> {
       outputFaceBlendshapes: false,
       outputFacialTransformationMatrixes: false,
     });
-  const face = faceModel("GPU")
-    .catch(() => faceModel("CPU"))
+  return make("GPU")
+    .catch(() => make("CPU"))
     .catch(() => null);
-  // The GPU is far quicker for the pose; some devices refuse it, and the CPU still keeps up at the small size we give it.
-  return { pose: await pose("GPU").catch(() => pose("CPU")), segmenter: await segmenter, face: await face };
 }
 
 /**
@@ -129,7 +184,7 @@ export class MirrorCamera {
     return () => this.listeners.delete(listener);
   };
   getSnapshot = () => this.snapshot;
-  static readonly serverSnapshot: MirrorSnapshot = { camera: "off", tracking: "idle", framing: "none", devices: NONE, device: "" };
+  static readonly serverSnapshot: MirrorSnapshot = { camera: "off", tracking: "idle", loaded: 0, framing: "none", devices: NONE, device: "" };
 
   private set(next: Partial<MirrorSnapshot>) {
     const current = this.snapshot as unknown as Record<string, unknown>;
@@ -155,13 +210,17 @@ export class MirrorCamera {
     if (!navigator.mediaDevices?.getUserMedia || !this.video) return this.set({ camera: "unavailable" });
     // The model loads while the person answers the browser's question.
     if (!this.pose && this.snapshot.tracking !== "loading") {
-      this.set({ tracking: "loading" });
-      quietly(loadModels).then(
-        ({ pose, segmenter, face }) => {
+      this.set({ tracking: "loading", loaded: 0 });
+      quietly(() => loadBody((fraction) => this.set({ loaded: Math.floor(fraction * 100) }))).then(
+        ({ pose, segmenter, vision, files }) => {
           this.pose = pose;
           this.segmenter = segmenter;
-          this.face = face;
-          this.set({ tracking: "ready" });
+          this.set({ tracking: "ready", loaded: 100 });
+          void quietly(() => loadFace(vision, files)).then((face) => {
+            // Closed in the meantime: this head model has no mirror to serve.
+            if (this.pose === pose) this.face = face;
+            else face?.close();
+          });
         },
         () => this.set({ tracking: "failed" }),
       );

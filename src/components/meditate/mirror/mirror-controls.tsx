@@ -13,7 +13,7 @@ function useCamera(camera: MirrorCamera): MirrorSnapshot {
 
 /** Under the title before a session: turn the camera on, and what becomes of the image. */
 export function MirrorIntro({ camera, copy }: { camera: MirrorCamera; copy: MirrorCopy["camera"] }) {
-  const { camera: status, tracking } = useCamera(camera);
+  const { camera: status, tracking, loaded } = useCamera(camera);
   const note =
     status === "denied"
       ? copy.denied
@@ -22,7 +22,9 @@ export function MirrorIntro({ camera, copy }: { camera: MirrorCamera; copy: Mirr
         : tracking === "failed"
           ? copy.failed
           : status === "starting" || (status === "on" && tracking === "loading")
-            ? copy.starting
+            ? tracking === "loading" && loaded > 0
+              ? fill(copy.loading, Math.min(loaded, 99))
+              : copy.starting
             : copy.privacy;
   return (
     <div className="m-camera">
