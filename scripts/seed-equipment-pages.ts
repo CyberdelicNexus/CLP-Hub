@@ -10,7 +10,8 @@
  *    folder of the clips already cut to their drawing by
  *    ./equipment-pages/crop-clips.py (D-179), named as in the zip
  *    ("02-carga-las-gafas.mp4"), and of the Wi-Fi screenshots on their 16:9
- *    frame (D-183, "wifi1-elegir-red-wifi.webp"; .mp4, .webp, .png or .jpg). Re-uploading overwrites the
+ *    frame (D-183, "wifi1-elegir-red-wifi.webp") and the picture of the
+ *    controllers ("mandos-sujeta-los-mandos.webp"); .mp4, .webp, .png or .jpg. Re-uploading overwrites the
  *    same paths, so a changed set of clips needs a new --set name: the files
  *    are cached for a year.
  * 2. For each page, makes a new Spanish draft from the live version and saves
@@ -27,7 +28,7 @@
  * Run:
  *
  *   npx tsx --conditions=react-server scripts/seed-equipment-pages.ts \
- *     --actor=<staff email> --clips=<cropped clips folder> [--set=<storage folder>] [--pickup-url=<url>] [--update-draft] [--publish] [--dry-run]
+ *     --actor=<staff email> --clips=<cropped clips folder> [--set=<storage folder>] [--update-draft] [--publish] [--dry-run]
  */
 import { config as loadEnv } from "dotenv";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -62,7 +63,6 @@ async function main() {
   const clipsDir = arg("clips");
   const clipSet = arg("set") ?? "4x3";
   if (!/^[a-z0-9-]+$/.test(clipSet)) throw new Error("--set is a folder name: lowercase letters, digits and dashes.");
-  const pickupUrl = arg("pickup-url");
   if (!actorEmail) throw new Error("Pass --actor=<email of the staff member this is recorded as>.");
   if (!clipsDir) throw new Error("Pass --clips=<folder of clips cut by scripts/equipment-pages/crop-clips.py>.");
 
@@ -106,7 +106,7 @@ async function main() {
   };
 
   // 2 · Build and check both pages, and find their live versions.
-  const pages = equipmentPages(clip, pickupUrl);
+  const pages = equipmentPages(clip);
   const plans: {
     key: string;
     versionId: string;

@@ -7294,6 +7294,37 @@ both.
   battery reach its right edge) and the tall scene cannot be made wide
   without losing the top of the controller.
 
+## D-191 · 2026-12-20 · Equipment pages follow the revised guide: strap charging, the controllers picture, no pickup booking
+
+- The founder sent a revised "Preparación y devolución" guide (charging
+  through the strap, a picture of how to hold the controllers, Wi-Fi steps
+  with their own titles, a return page without booking) and asked that the
+  strap not be called "Elite": the name means nothing to a participant and
+  can confuse. The pages say "correa con batería" or just "la correa"; the
+  rest of the guide's Spanish is kept word for word.
+- **Charging goes through the port at the back of the strap**, with the
+  strap's short cable left in the headset and a charger of 18 W or more.
+  Clip 02 showed the cable going straight into the headset, so it is off the
+  page; step 2's charging part has no picture until there is a photo of that
+  port. Clip 03 stays beside "Comprueba las pilas de los mandos".
+- **"Identifica y sujeta los mandos"** (step 4) shows
+  `mandos-sujeta-los-mandos.webp`, the founder's picture cut to 16:9 (the
+  IMAGE block crops to 16:9, so it is cut beforehand: 72 px off the top, the
+  rest off the bottom, keeping both controllers' buttons and the wrist straps).
+  X/Y = left hand and A/B = right hand are also in the text beside it, so
+  they read on a phone. Its alt text is the guide's.
+- **Wi-Fi**: the five screenshots stay, each beside its step, now titled as in
+  the guide (Abre la lista de redes, Selecciona tu red…), with the guide's alt
+  texts. "Anuma vuelve a abrirse" is a callout after step 5 so it stands out.
+- **Return page: no booking.** The team tells each participant the pickup date
+  at the agreed address; step 4 is "Revisa el aviso de recogida" and says to
+  reply to the message if that day does not work. The booking button and the
+  seed script's `--pickup-url` are gone. The checklist and step 3 now include
+  every rechargeable AA battery received and the signed consent sheet, which
+  is placed on top in the box, beside clip 18.
+- Both pages exist only in Spanish (no Galician version in the database), so
+  there was nothing to carry over to Galician.
+
 ## Open questions for researchers
 
 - D-136: the AnumaXR download link and unlock code for messages 24 and 25 —

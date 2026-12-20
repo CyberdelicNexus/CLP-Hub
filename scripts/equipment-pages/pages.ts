@@ -2,19 +2,22 @@
  * The two equipment pages handed to participants with the kit (QR on the A5
  * card): getting the headset ready, and sending it back. Spanish text from the
  * founder's document "Clear Light · CLP Hub · Preparación y devolución"
- * (2026-12-18), word for word; the looping clips are the numbered files of
- * "Clear-Light-Videos-en-Bucle.zip" (version 1), placed where its table says,
- * cut out of their dark frame by ./crop-clips.py. Step 5 (Wi-Fi) has its own
- * text, sent after it, and one headset screenshot per step from
- * "Clear-Light-Capturas-Wi-Fi.zip" (D-183).
+ * (revised 2026-12-20), word for word except that the strap is never called
+ * "Elite" (D-191); the looping clips are the numbered files of
+ * "Clear-Light-Videos-en-Bucle.zip", placed where its table says, cut out of
+ * their dark frame by ./crop-clips.py. Step 5 (Wi-Fi) has one headset
+ * screenshot per step from "Clear-Light-Capturas-Wi-Fi.zip" (D-183); step 4
+ * has the picture of how to hold the controllers
+ * ("Clear-Light-Como-Sujetar-los-Mandos.webp", cut to 16:9).
  *
  * Loaded by scripts/seed-equipment-pages.ts. Not yet in the document, and so
  * not on the pages:
  *  - the illustration of the full kit (charger, two spare AA batteries, the
  *    form). Clip 01 stands in for it, so step 1 asks the reader to compare
  *    with the list rather than "con la ilustración";
- *  - the official pickup link. Without it, step 4 of the return page shows
- *    only the help line, as the document asks.
+ *  - a photo of the charging port at the back of the strap, for step 2.
+ * The return page has no booking: the team tells each participant the pickup
+ * date (D-191).
  */
 import type { ContentBlock, LeafContentBlock } from "@/domain/content";
 import { markdownAstToRichTextDoc, plainTextToRichTextDoc, type RichTextDoc } from "@/domain/rich-text";
@@ -36,14 +39,17 @@ export type ClipLookup = (id: string) => Clip;
 /**
  * The clips and images each page uses, by the file-name prefix before the
  * first dash ("02" for 02-carga-las-gafas.mp4), so the script uploads only
- * these. Clip 07 (version 2, Elite strap) is three scenes cut apart: 07a puts
- * the headset on, 07b turns the back wheel, 07c adjusts the top strap (D-181). wifi1 to
- * wifi5 are the Wi-Fi screenshots, one per step, in place of the screen
- * recording that showed them all in one loop (D-182, replaced by D-183).
+ * these. Clip 07 (version 2, the strap with the battery) is three scenes cut
+ * apart: 07a puts the headset on, 07b turns the back wheel, 07c adjusts the
+ * top strap (D-181). wifi1 to wifi5 are the Wi-Fi screenshots, one per step,
+ * in place of the screen recording that showed them all in one loop (D-182,
+ * replaced by D-183). "mandos" is the picture of how to hold the controllers.
+ * Clip 02 (the cable in the headset itself) is no longer used: charging goes
+ * through the back of the strap (D-191).
  *
  * Every clip shows its drawing alone, with no band around it, in the
  * proportions the drawing has; the player takes them from the file (D-185).
- * Clips 02, 04, 09 and 10 come from the zip's vertical (movil) files, like
+ * Clips 04, 09 and 10 come from the zip's vertical (movil) files, like
  * 07. Clip 04 stays one clip although its two scenes are framed differently
  * (opening the controller and changing the battery is wide, closing the
  * cover is tall): both are cut to the same square, which holds all of each
@@ -51,7 +57,7 @@ export type ClipLookup = (id: string) => Clip;
  * filling the whole frame.
  */
 export const CLIPS_USED = {
-  "preparacion-vr": ["01", "02", "03", "04", "05", "06", "07a", "07b", "07c", "09", "10", "wifi1", "wifi2", "wifi3", "wifi4", "wifi5", "14"],
+  "preparacion-vr": ["01", "03", "04", "05", "06", "mandos", "07a", "07b", "07c", "09", "10", "wifi1", "wifi2", "wifi3", "wifi4", "wifi5", "14"],
   "preparacion-equipo": ["15", "17", "18", "20"],
 } as const;
 
@@ -131,7 +137,7 @@ export interface EquipmentPage {
   body: ContentBlock[];
 }
 
-export function equipmentPages(clip: ClipLookup, pickupUrl?: string): EquipmentPage[] {
+export function equipmentPages(clip: ClipLookup): EquipmentPage[] {
   /** `description` is what the clip shows, read out by screen readers. */
   const video = (id: string, description: string): LeafContentBlock => ({
     type: "VIDEO",
@@ -141,8 +147,8 @@ export function equipmentPages(clip: ClipLookup, pickupUrl?: string): EquipmentP
     align: "left",
   });
   /**
-   * A screenshot, shown whole: the IMAGE block is always 16:9, so each one is
-   * set on a 16:9 frame of its own background colour (D-183).
+   * A picture, shown whole: the IMAGE block is always 16:9, so each one is
+   * already cut or framed to 16:9 (D-183, D-191).
    */
   const image = (id: string, alt: string): LeafContentBlock => ({
     type: "IMAGE",
@@ -167,13 +173,13 @@ export function equipmentPages(clip: ClipLookup, pickupUrl?: string): EquipmentP
               [
                 "Coloca el contenido sobre una mesa y compáralo con esta lista.",
                 "",
-                "- Unas gafas Meta Quest 3 con su estuche gris.",
+                "- Unas gafas Meta Quest 3 con una correa con batería y su estuche gris.",
                 "- Dos mandos.",
                 "- Un cable USB-C y un cargador de enchufe.",
-                "- Dos pilas AA de repuesto.",
+                "- Dos pilas AA recargables de repuesto.",
                 "- Un formulario de consentimiento informado para leer y firmar.",
                 "",
-                "Lee el formulario con calma antes de firmarlo. Si tienes alguna duda o no sabes cómo entregarlo, escríbenos.",
+                "Lee el formulario con calma antes de firmarlo. Guarda la hoja de firma para devolverla con el equipo. Si tienes dudas sobre el consentimiento, escríbenos.",
               ].join("\n"),
             ),
           ],
@@ -185,19 +191,30 @@ export function equipmentPages(clip: ClipLookup, pickupUrl?: string): EquipmentP
           "Los necesitarás para devolver el equipo.",
         ),
 
-        row(
-          [
-            section(
-              "2. Carga las gafas y comprueba los mandos",
-              "Enchufa el cable USB-C al puerto del lateral izquierdo de las gafas. Alinea el conector con el puerto para que entre con suavidad. Conecta el otro extremo al cargador y enchúfalo a la corriente. La luz lateral es naranja mientras se cargan y verde cuando la carga está completa.",
-            ),
-          ],
-          [video("02", "El cable USB-C se conecta al puerto del lateral izquierdo de las gafas.")],
+        // Charging goes through the port at the back of the strap; clip 02
+        // showed the cable in the headset itself, so this step has no clip
+        // until there is a photo of that port (D-191).
+        section("2. Carga las gafas y prepara los mandos"),
+        subheading("Carga las gafas y la batería de la correa"),
+        step(
+          1,
+          "Deja las gafas sobre una mesa, con el cable corto de la correa conectado al puerto USB-C del lateral izquierdo de las gafas.",
+        ),
+        step(
+          2,
+          "Conecta el cable de carga al puerto USB-C de la parte trasera de la correa.",
+          "Enchufa el otro extremo al cargador de **18 W o más** y conecta el cargador a la corriente.",
+        ),
+        step(
+          3,
+          "Déjalas conectadas con tiempo antes de la sesión.",
+          "Primero se cargan las gafas y después la batería de la correa. Para usar las gafas, retira el cable que va al enchufe y deja puesto el cable corto de la correa.",
         ),
         row(
           [
-            text(
-              "Cada mando funciona con una pila AA. Cuando enciendas las gafas, pulsa brevemente el gatillo de cada mando para activarlo y comprueba que responde al moverlo. En el borde superior del mando hay una pequeña luz de estado.",
+            subheading(
+              "Comprueba las pilas de los mandos",
+              "Cada mando funciona con una pila AA recargable. Comprueba que cada uno tiene la suya. En el paso 4 verás cómo identificar y probar los mandos.",
             ),
           ],
           [video("03", "Los dos mandos de las gafas.")],
@@ -209,7 +226,7 @@ export function equipmentPages(clip: ClipLookup, pickupUrl?: string): EquipmentP
               "Si tienes que cambiar una pila AA",
               [
                 "1. Pulsa el botón pequeño de la tapa, junto a la palanca del mando, y retira la tapa.",
-                "2. Saca la pila gastada y coloca una de repuesto. Sigue las marcas del compartimento y orienta el extremo **+** hacia la base del mando.",
+                "2. Saca la pila descargada, guárdala para devolverla y coloca una de repuesto. Sigue las marcas del compartimento y orienta el extremo **+** hacia la base del mando.",
                 "3. Coloca la tapa sobre sus guías y deslízala hacia la parte superior del mando hasta que encaje. Prueba el mando de nuevo.",
               ].join("\n"),
             ),
@@ -245,11 +262,31 @@ export function equipmentPages(clip: ClipLookup, pickupUrl?: string): EquipmentP
           ],
           [video("06", "El botón de encendido en el lateral izquierdo de las gafas.")],
         ),
-        // The Elite strap (2026-12-18 update): four numbered steps, each
-        // beside the scene of clip 07 that shows it.
+        // Which hand holds which controller is said in the text, not only in
+        // the picture, so it reads on a phone too.
         row(
           [
-            subheading("Ponte las gafas y ajusta la correa Elite"),
+            subheading(
+              "Identifica y sujeta los mandos",
+              [
+                "Fíjate en las letras de los botones de arriba. El mando **X/Y** va en la **mano izquierda** y el mando **A/B** en la **mano derecha**.",
+                "",
+                "Sujeta cada mando por el mango, con los botones hacia arriba. Cuando vayas a usarlos, pasa las correas por las muñecas.",
+              ].join("\n"),
+            ),
+          ],
+          [
+            image(
+              "mandos",
+              "Cómo sujetar ambos mandos por el mango, con los botones hacia arriba y las correas en las muñecas. El mando X/Y se sostiene con la mano izquierda y el A/B con la derecha.",
+            ),
+          ],
+          [50, 50],
+        ),
+        // Four numbered steps, each beside the scene of clip 07 that shows it.
+        row(
+          [
+            subheading("Ponte las gafas y ajusta la correa"),
             step(
               1,
               "Despega la pestaña del velcro superior y deja la cinta un poco floja.",
@@ -286,17 +323,13 @@ export function equipmentPages(clip: ClipLookup, pickupUrl?: string): EquipmentP
           [
             subheading(
               "Selecciona con el gatillo",
-              [
-                "Pasa las correas de los mandos por las muñecas.",
-                "",
-                "Apunta el mando a una opción. Cuando el puntero esté sobre ella, pulsa con el índice el **gatillo delantero**, que está justo debajo de la parte superior del mando.",
-              ].join("\n"),
+              "Con las gafas encendidas, pulsa brevemente el **gatillo delantero** de cada mando para activarlo. Está justo debajo de la parte superior del mando y se pulsa con el índice.",
             ),
           ],
           [video("09", "El gatillo delantero del mando, justo debajo de la parte superior.")],
         ),
         row(
-          [text("Usa ese gatillo para seleccionar las opciones.")],
+          [text("Para seleccionar una opción, apunta con el mando y pulsa el gatillo cuando el puntero esté sobre ella.")],
           [video("10", "Un dedo índice pulsa el gatillo delantero del mando.")],
         ),
 
@@ -304,38 +337,56 @@ export function equipmentPages(clip: ClipLookup, pickupUrl?: string): EquipmentP
           "5. Conéctate al Wi-Fi y abre Anuma XR",
           "Las gafas del estudio abren Anuma XR al encenderse. Si ya ves la pantalla de inicio y la conexión funciona, pasa al paso del sonido.",
         ),
-        text("Si ves el aviso **Sin conexión Wi-Fi**, sigue estos pasos."),
         row(
-          [step(1, "Apunta a Elegir red Wi-Fi y pulsa el gatillo.")],
-          [image("wifi1", "En las gafas, el aviso Sin conexión Wi-Fi con el puntero sobre el botón Elegir red Wi-Fi.")],
+          [
+            step(
+              1,
+              "Abre la lista de redes",
+              "Cuando aparezca **Sin conexión Wi-Fi**, apunta a **Elegir red Wi-Fi** y pulsa el gatillo.",
+            ),
+          ],
+          [image("wifi1", "Aviso «Sin conexión Wi-Fi» con el cursor sobre el botón «Elegir red Wi-Fi».")],
           [50, 50],
         ),
         row(
-          [step(2, "Busca el nombre de tu red en la lista, apunta a él y pulsa el gatillo.")],
-          [image("wifi2", "La lista Elija una red Wi-Fi con el puntero sobre el nombre de una red.")],
+          [step(2, "Selecciona tu red", "Busca el nombre de tu red en la lista, apunta a él y pulsa el gatillo.")],
+          [image("wifi2", "Lista de redes Wi-Fi disponibles con el cursor apuntando a una de ellas.")],
           [50, 50],
         ),
         row(
           [
             step(
               3,
-              "Usa el teclado que aparece para escribir la contraseña de tu red.",
-              "Apunta a cada tecla y pulsa el gatillo para seleccionarla.",
+              "Escribe la contraseña",
+              "Apunta a cada letra, número o símbolo del teclado y pulsa el gatillo para escribirlo.",
             ),
           ],
-          [image("wifi3", "El teclado de la pantalla Contraseña con el puntero sobre una tecla.")],
+          [image("wifi3", "Teclado de las gafas con el campo de contraseña vacío.")],
           [50, 50],
         ),
         row(
-          [step(4, "Apunta a Conectar y pulsa el gatillo.")],
-          [image("wifi4", "La contraseña escrita y el puntero sobre el botón Conectar.")],
+          [
+            step(
+              4,
+              "Pulsa «Conectar»",
+              "Cuando hayas escrito la contraseña, apunta a **Conectar** y pulsa el gatillo. Espera unos segundos.",
+            ),
+          ],
+          [image("wifi4", "Botón «Conectar» activo, con la contraseña enmascarada por la aplicación.")],
           [50, 50],
         ),
         row(
-          [text("Cuando aparezca la confirmación con el indicador verde, espera a que vuelva a abrirse Anuma XR.")],
-          [image("wifi5", "La confirmación Conectado con el indicador verde y el aviso Volviendo a Anuma.")],
+          [
+            step(
+              5,
+              "Comprueba la conexión",
+              "El aviso **Conectado a** y el indicador verde confirman que las gafas se han conectado a tu red.",
+            ),
+          ],
+          [image("wifi5", "Confirmación de conexión con un indicador verde y el mensaje «Volviendo a Anuma».")],
           [50, 50],
         ),
+        callout("INFO", "Anuma vuelve a abrirse.", "Ya puedes continuar con la experiencia."),
         text(
           [
             "Si la conexión se corta varias veces, prueba desde un sitio con mejor señal y vuelve a comprobar que tienes espacio para mover los brazos.",
@@ -355,7 +406,7 @@ export function equipmentPages(clip: ClipLookup, pickupUrl?: string): EquipmentP
         ),
 
         checklist("Antes de la sesión", [
-          "Las gafas tienen carga y los dos mandos responden.",
+          "Las gafas y la batería de la correa tienen carga, y los dos mandos responden.",
           "Tengo un asiento estable, luz suficiente y espacio para mover los brazos.",
           "Anuma XR se abre con mi conexión Wi-Fi.",
           "Oigo el sonido con claridad.",
@@ -374,7 +425,7 @@ export function equipmentPages(clip: ClipLookup, pickupUrl?: string): EquipmentP
       title: "Devuelve el equipo",
       body: [
         text(
-          "Gracias por haber participado en Clear Light. Cuando el equipo te indique que es el momento de devolver las gafas, prepara el paquete y elige una fecha para que pasen a recogerlo.",
+          "Gracias por haber participado en Clear Light. El equipo del estudio te avisará de la fecha en que pasarán a recoger el equipo en la dirección acordada.",
         ),
 
         row(
@@ -384,24 +435,27 @@ export function equipmentPages(clip: ClipLookup, pickupUrl?: string): EquipmentP
               "Apaga las gafas por completo y desconecta el cable de carga. Reúne estas piezas antes de cerrar la caja.",
             ),
             checklist(undefined, [
-              "Las gafas Meta Quest 3.",
+              "Las gafas Meta Quest 3 con su correa con batería.",
               "Los dos mandos.",
+              "Todas las pilas AA recargables que recibiste, incluidas las que hayas cambiado y las de repuesto.",
               "El cable USB-C y el cargador.",
               "El estuche gris, la caja original y las protecciones.",
+              "La hoja de firma del consentimiento informado, firmada.",
             ]),
           ],
           [video("15", "El botón de encendido en el lateral izquierdo de las gafas, para apagarlas.")],
         ),
 
+        // Clip 17 covers steps 2 and 3 (case, then box); clip 18 the closing.
         row(
           [
             section(
               "2. Guarda las gafas en el estuche gris",
-              "Coloca las gafas en el hueco del estuche y cierra la cremallera con suavidad. Si cuesta cerrarlo, comprueba que la correa queda recogida dentro.",
+              "Coloca las gafas en el hueco del estuche y ciérralo con suavidad. Si cuesta cerrarlo, comprueba que la correa queda recogida dentro.",
             ),
             section(
               "3. Coloca el estuche dentro de la caja original",
-              "Pon el estuche cerrado dentro de la **caja de cartón en la que recibiste el kit**. Coloca los dos mandos, el cable y el cargador con las protecciones con las que llegaron. Comprueba que están todos antes de cerrar la caja.",
+              "Pon el estuche cerrado dentro de la **caja de cartón en la que recibiste el kit**. Guarda los mandos, las pilas recargables, el cable y el cargador con las protecciones con las que llegaron. Si tienes pilas fuera de los mandos, mételas en el envoltorio o estuche en que las recibiste.",
             ),
           ],
           [video("17", "Unas manos guardan las gafas en el estuche gris, lo cierran y lo colocan dentro de la caja de cartón.")],
@@ -409,48 +463,31 @@ export function equipmentPages(clip: ClipLookup, pickupUrl?: string): EquipmentP
         row(
           [
             text(
-              "Si el equipo te ha enviado indicaciones sobre cómo cerrar la caja o colocar una etiqueta, síguelas antes de la recogida.",
+              "Coloca la **hoja de firma del consentimiento informado** encima del equipo para que sea fácil encontrarla. Repasa la lista y cierra la caja.",
             ),
           ],
           [video("18", "Unas manos cierran la caja de cartón con el estuche dentro.")],
         ),
 
-        ...(pickupUrl
-          ? [
-              section(
-                "4. Reserva la recogida",
-                "Elige una fecha en la que puedas entregar la caja. Revisa los datos de la reserva y guarda la confirmación que recibas.",
-              ),
-              {
-                type: "BUTTON",
-                label: "Reservar recogida",
-                url: pickupUrl,
-                color: "primary",
-                align: "left",
-              } satisfies ContentBlock,
-              text(
-                `Si necesitas ayuda para reservar o cambiar la fecha, responde a uno de nuestros mensajes de WhatsApp o escríbenos a ${MAIL}.`,
-              ),
-            ]
-          : [
-              section(
-                "4. Reserva la recogida",
-                `Si necesitas ayuda para reservar o cambiar la fecha, responde a uno de nuestros mensajes de WhatsApp o escríbenos a ${MAIL}.`,
-              ),
-            ]),
+        // The team sets the pickup date and tells the participant; there is
+        // nothing to book on this page (D-191).
+        section(
+          "4. Revisa el aviso de recogida",
+          "Te comunicaremos el día de la recogida. Si ese día no puedes estar en la dirección acordada, responde al mensaje cuanto antes para que podamos ajustar la fecha.",
+        ),
 
         row(
           [
             section(
               "5. Ten la caja lista el día de la recogida",
-              "Deja la caja preparada para entregarla en la fecha acordada. Ten a mano la confirmación y guarda el justificante si te dan uno.",
+              "Ten la caja cerrada y preparada para entregarla cuando pasen a recogerla. Desde allí la llevarán directamente al CiTIUS.",
             ),
           ],
           [video("20", "Una persona entrega la caja cerrada a otra.")],
         ),
         support(
           undefined,
-          `Si falta alguna pieza, ya no tienes la caja original o no puedes estar el día acordado, avísanos antes de preparar el envío. Puedes contactarnos por WhatsApp o en ${MAIL}.`,
+          `Si falta alguna pieza o ya no tienes la caja original, avísanos antes de cerrarla. Puedes contactarnos por WhatsApp o en ${MAIL}.`,
         ),
         signoff("Gracias por cuidar el equipo,", "El equipo de Clear Light"),
       ],
