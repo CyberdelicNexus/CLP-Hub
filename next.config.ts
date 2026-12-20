@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { mirrorConnectSrc } from "./src/domain/mirror-assets";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
@@ -21,12 +22,13 @@ const nextConfig: NextConfig = {
     return [
       {
         // The breathing mirror (D-177) reads the camera. The page may fetch and
-        // connect to this site only, so no script on it (the pose model's
-        // library included) can send anything elsewhere; and only this site
-        // may ask for the camera.
+        // connect to this site and, for its models, to the project's own
+        // Supabase (D-195) only, so no script on it (the pose model's library
+        // included) can send anything to a third party; and only this site may
+        // ask for the camera.
         source: "/meditate/mirror",
         headers: [
-          { key: "Content-Security-Policy", value: "connect-src 'self'" },
+          { key: "Content-Security-Policy", value: mirrorConnectSrc(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "") },
           { key: "Permissions-Policy", value: "camera=(self), microphone=()" },
         ],
       },

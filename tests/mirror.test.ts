@@ -4,6 +4,14 @@ import { join } from "node:path";
 import { NextRequest } from "next/server";
 import nextConfig from "../next.config";
 import { MIRROR_COPY } from "@/content/mirror";
+import {
+  bytesOf,
+  LOCAL_SOURCE,
+  MEDIAPIPE_VERSION,
+  MIRROR_FILES,
+  mirrorConnectSrc,
+  mirrorSources,
+} from "@/domain/mirror-assets";
 import { PUBLIC_LOCALES } from "@/domain/locale";
 import {
   BODY_DEFAULTS,
@@ -37,7 +45,7 @@ import {
 } from "@/domain/mirror";
 import { FLOW_FRAG, PICTURE_FRAG, SMOKE_FRAG } from "@/components/meditate/mirror/shaders";
 import { MIRROR_PATH, MIRROR_RETURN } from "@/domain/navigation";
-import { DOWNLOAD_BYTES, ENGINE_NOTE, FACE_MODEL, MEDIAPIPE_WASM, POSE_MODEL, SEGMENTER_MODEL } from "@/components/meditate/mirror/camera";
+import { ENGINE_NOTE, FACE_MODEL, MEDIAPIPE_WASM, POSE_MODEL, SEGMENTER_MODEL } from "@/components/meditate/mirror/camera";
 import { DEFAULT_SETTINGS, parseSettings, toSearch } from "@/domain/breathing";
 import { GET as switchLanguage } from "@/app/(public)/clearlight/idioma/[locale]/route";
 
@@ -161,14 +169,26 @@ describe("the breathing mirror (D-177)", () => {
     }
   });
 
-  it("knows the size of every file the body's tracking downloads, to show how far it has come (D-194)", () => {
-    const onDisk = (url: string) =>
-      url.startsWith(`${MEDIAPIPE_WASM}/`)
-        ? join(process.cwd(), "node_modules/@mediapipe/tasks-vision/wasm", url.slice(MEDIAPIPE_WASM.length + 1))
-        : join(process.cwd(), "public", url);
-    expect(Object.keys(DOWNLOAD_BYTES)).toEqual(expect.arrayContaining([POSE_MODEL, SEGMENTER_MODEL]));
-    for (const [url, bytes] of Object.entries(DOWNLOAD_BYTES)) expect(statSync(onDisk(url)).size).toBe(bytes);
+  it("knows the size of every file the mirror downloads, to show how far it has come (D-194)", () => {
+    for (const file of MIRROR_FILES) expect(statSync(join(process.cwd(), file.local)).size).toBe(file.bytes);
+    expect(bytesOf("https://x.supabase.co/storage/v1/object/public/mirror-models/mediapipe-0.10.34/pose_landmarker_lite.task")).toBe(5777746);
+    expect(bytesOf(`${POSE_MODEL}`)).toBe(5777746);
+    expect(bytesOf("/somewhere/else.bin")).toBe(0);
     for (const locale of PUBLIC_LOCALES) expect(MIRROR_COPY[locale].camera.loading).toContain("{n}");
+  });
+
+  it("takes the models from the project's Storage first and this site after it, never elsewhere (D-195)", () => {
+    const pkg = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8"));
+    expect(pkg.dependencies["@mediapipe/tasks-vision"]).toBe(MEDIAPIPE_VERSION);
+    const [remote, local] = mirrorSources("https://abc.supabase.co");
+    expect(remote.models).toBe(`https://abc.supabase.co/storage/v1/object/public/mirror-models/mediapipe-${MEDIAPIPE_VERSION}`);
+    expect(remote.wasm).toBe(remote.models);
+    expect(local).toEqual(LOCAL_SOURCE);
+    // No address, or one that is not https: this site only.
+    expect(mirrorSources("")).toEqual([LOCAL_SOURCE]);
+    expect(mirrorSources("http://abc.supabase.co")).toEqual([LOCAL_SOURCE]);
+    expect(mirrorConnectSrc("https://abc.supabase.co/")).toBe("connect-src 'self' https://abc.supabase.co");
+    expect(mirrorConnectSrc("")).toBe("connect-src 'self'");
   });
 
   it("serves the models from this site, and the runtime is copied there before dev and build", () => {
@@ -193,7 +213,7 @@ describe("the breathing mirror (D-177)", () => {
     const rules = await nextConfig.headers!();
     const page = rules.find((r) => r.source === MIRROR_PATH);
     const header = (key: string) => page?.headers.find((h) => h.key === key)?.value;
-    expect(header("Content-Security-Policy")).toBe("connect-src 'self'");
+    expect(header("Content-Security-Policy")).toBe(mirrorConnectSrc(process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""));
     expect(header("Permissions-Policy")).toContain("camera=(self)");
     expect(header("Permissions-Policy")).toContain("microphone=()");
   });

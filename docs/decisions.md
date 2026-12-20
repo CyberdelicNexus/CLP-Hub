@@ -7539,9 +7539,33 @@ both.
 - Measured on the production build with the browser held to 220 KB/s: ready
   after 50 s instead of 69 s on a first visit, the face model 30 s later; a
   return visit is ready in 2 s, from the browser's cache. No console errors.
-- Not done: a faster host for the large files. If team members see the same
-  speed, the next step is to put the models where large files arrive faster;
-  the page's `connect-src` would then have to name that host.
+- Not done here: a faster host for the large files (done next, D-195).
+
+## D-195 · 2026-12-20 · The mirror's models come from the project's Supabase Storage
+
+- After D-194 the live mirror still took 98 s on the founder's line. Timed
+  back to back, the same 5.7 MB pose model took about 30 s from Vercel and
+  about 1 s from Supabase Storage (three rounds each). The founder: move them.
+- **A public bucket, `mirror-models`** (migration 0043), with the engine and
+  the three models under `mediapipe-0.10.34/`, each with its content type
+  (`application/wasm` for the engine, so it compiles while it arrives) and a
+  one-year cache. A new MediaPipe release or model goes in a new folder.
+  No storage policies: only the service role writes, through
+  `scripts/upload-mirror-models.ts`, which uploads from the same files the
+  site serves and skips what is already there.
+- **Storage first, this site after.** `src/domain/mirror-assets.ts` lists the
+  files and their sizes (checked by the test against the files) and builds
+  the two sources from `NEXT_PUBLIC_SUPABASE_URL`. If anything from the
+  bucket fails, the page loads from `public/models` and `public/mediapipe`
+  instead, which stay. The face model follows the source the body came from.
+- **The page's CSP now names the project's Supabase** as well as this site:
+  `connect-src 'self' https://<project>.supabase.co`. Still nothing outside
+  our own infrastructure, and the camera's image still never leaves the
+  browser: only these files come in. The engine's loader script also comes
+  from the bucket; the page sets no `script-src`, as before.
+- Checked on the production build: ready 9 s after the button with every file
+  from the bucket (from 50–98 s); with the bucket blocked, ready from this
+  site's copies; body tracked, no console errors.
 
 ## Open questions for researchers
 

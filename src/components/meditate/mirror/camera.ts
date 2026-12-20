@@ -1,5 +1,15 @@
 import type { FaceLandmarker, ImageSegmenter, PoseLandmarker } from "@mediapipe/tasks-vision";
+import { publicEnv } from "@/config/public-env";
 import { cameraOptions, type CameraOption, type Framing } from "@/domain/mirror";
+import {
+  bytesOf,
+  FACE_FILE,
+  LOCAL_SOURCE,
+  mirrorSources,
+  POSE_FILE,
+  SEGMENTER_FILE,
+  type MirrorSource,
+} from "@/domain/mirror-assets";
 
 /**
  * The camera and the models behind the breathing mirror (D-177): the pose
@@ -9,15 +19,17 @@ import { cameraOptions, type CameraOption, type Framing } from "@/domain/mirror"
  *
  * Everything stays in the browser. The camera's frames go to a <video> on the
  * page and to the models running in this tab; nothing is recorded, kept or
- * sent. The models and their runtime are served from this site (public/models,
- * public/mediapipe), never from a CDN, and the page's Content-Security-Policy
- * (next.config.ts) lets it connect to this site only. The library is pinned
- * to 0.10.34, the last release without a usage logger that reports to Google.
+ * sent. The models and their runtime come from this project's own Supabase
+ * Storage (D-195), with this site's copies (public/models, public/mediapipe)
+ * as the fallback, never from a third party's CDN; the page's
+ * Content-Security-Policy (next.config.ts) lets it connect to those two only.
+ * The library is pinned to 0.10.34, the last release without a usage logger
+ * that reports to Google.
  */
-export const MEDIAPIPE_WASM = "/mediapipe";
-export const POSE_MODEL = "/models/pose_landmarker_lite.task";
-export const SEGMENTER_MODEL = "/models/selfie_segmenter.tflite";
-export const FACE_MODEL = "/models/face_landmarker.task";
+export const MEDIAPIPE_WASM = LOCAL_SOURCE.wasm;
+export const POSE_MODEL = `${LOCAL_SOURCE.models}/${POSE_FILE}`;
+export const SEGMENTER_MODEL = `${LOCAL_SOURCE.models}/${SEGMENTER_FILE}`;
+export const FACE_MODEL = `${LOCAL_SOURCE.models}/${FACE_FILE}`;
 
 export type CameraStatus = "off" | "starting" | "on" | "denied" | "unavailable";
 /** The models: loading with the camera, ready, or failed (the light then breathes in the centre). */
@@ -62,22 +74,9 @@ async function quietly<T>(make: () => Promise<T>): Promise<T> {
   }
 }
 
-/**
- * The size of each file the body's tracking needs, as it arrives (D-194):
- * from them the page tells how far the first visit's download has come. On a
- * slow connection it is a minute or more, and without a number it looks
- * stuck. The test checks these against the files themselves.
- */
-export const DOWNLOAD_BYTES: Readonly<Record<string, number>> = {
-  [`${MEDIAPIPE_WASM}/vision_wasm_internal.wasm`]: 11510753,
-  [`${MEDIAPIPE_WASM}/vision_wasm_nosimd_internal.wasm`]: 10706889,
-  [POSE_MODEL]: 5777746,
-  [SEGMENTER_MODEL]: 249537,
-};
-
 /** Fetches each file whole, telling the bytes as they come. */
 async function download(urls: readonly string[], progress: (fraction: number) => void): Promise<Uint8Array[]> {
-  const total = urls.reduce((sum, url) => sum + (DOWNLOAD_BYTES[url] ?? 0), 0);
+  const total = urls.reduce((sum, url) => sum + bytesOf(url), 0);
   let done = 0;
   return Promise.all(
     urls.map(async (url) => {
@@ -113,11 +112,14 @@ type Fileset = Awaited<ReturnType<Vision["FilesetResolver"]["forVisionTasks"]>>;
  * The engine is fetched here only so that the browser keeps it; MediaPipe then
  * reads it from there. The models go to MediaPipe as they are.
  */
-async function loadBody(progress: (fraction: number) => void) {
+async function loadBody(source: MirrorSource, progress: (fraction: number) => void) {
   const vision = await import("@mediapipe/tasks-vision");
   const { FilesetResolver, ImageSegmenter, PoseLandmarker } = vision;
-  const files = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM);
-  const [, poseModel, segmenterModel] = await download([files.wasmBinaryPath, POSE_MODEL, SEGMENTER_MODEL], progress);
+  const files = await FilesetResolver.forVisionTasks(source.wasm);
+  const [, poseModel, segmenterModel] = await download(
+    [files.wasmBinaryPath, `${source.models}/${POSE_FILE}`, `${source.models}/${SEGMENTER_FILE}`],
+    progress,
+  );
   const pose = (delegate: "GPU" | "CPU") =>
     PoseLandmarker.createFromOptions(files, {
       baseOptions: { modelAssetBuffer: poseModel, delegate },
@@ -135,17 +137,30 @@ async function loadBody(progress: (fraction: number) => void) {
     outputCategoryMask: false,
   }).catch(() => null);
   // The GPU is far quicker for the pose; some devices refuse it, and the CPU still keeps up at the small size we give it.
-  return { pose: await pose("GPU").catch(() => pose("CPU")), segmenter: await segmenter, vision, files };
+  return { pose: await pose("GPU").catch(() => pose("CPU")), segmenter: await segmenter, vision, files, source };
+}
+
+/** From the project's Storage first; if that fails, from this site (D-195). */
+async function loadBodyFromAnywhere(progress: (fraction: number) => void) {
+  const sources = mirrorSources(publicEnv.supabaseUrl);
+  for (let i = 0; ; i++) {
+    try {
+      return await loadBody(sources[i], progress);
+    } catch (error) {
+      if (i === sources.length - 1) throw error;
+      progress(0);
+    }
+  }
 }
 
 /**
  * The head's pose is a nicety: without it the smoke on the head is the body's.
  * It loads once the body is tracked, so it never holds the mirror back.
  */
-async function loadFace({ FaceLandmarker }: Vision, files: Fileset): Promise<FaceLandmarker | null> {
+async function loadFace({ FaceLandmarker }: Vision, files: Fileset, source: MirrorSource): Promise<FaceLandmarker | null> {
   const make = (delegate: "GPU" | "CPU") =>
     FaceLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: FACE_MODEL, delegate },
+      baseOptions: { modelAssetPath: `${source.models}/${FACE_FILE}`, delegate },
       runningMode: "VIDEO",
       numFaces: 1,
       outputFaceBlendshapes: false,
@@ -211,12 +226,12 @@ export class MirrorCamera {
     // The model loads while the person answers the browser's question.
     if (!this.pose && this.snapshot.tracking !== "loading") {
       this.set({ tracking: "loading", loaded: 0 });
-      quietly(() => loadBody((fraction) => this.set({ loaded: Math.floor(fraction * 100) }))).then(
-        ({ pose, segmenter, vision, files }) => {
+      quietly(() => loadBodyFromAnywhere((fraction) => this.set({ loaded: Math.floor(fraction * 100) }))).then(
+        ({ pose, segmenter, vision, files, source }) => {
           this.pose = pose;
           this.segmenter = segmenter;
           this.set({ tracking: "ready", loaded: 100 });
-          void quietly(() => loadFace(vision, files)).then((face) => {
+          void quietly(() => loadFace(vision, files, source)).then((face) => {
             // Closed in the meantime: this head model has no mirror to serve.
             if (this.pose === pose) this.face = face;
             else face?.close();
