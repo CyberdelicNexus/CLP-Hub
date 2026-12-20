@@ -6899,6 +6899,129 @@ UTC the following morning (Vercel Hobby allows only daily crons).
   a quarter of an hour" after their time. GitHub can start a scheduled run a
   few minutes late; for exact timing, a paid scheduler is the next step.
 
+## D-177 · 2026-12-17 · A breathing mirror at `/meditate/espejo` (Practice One)
+
+The founder asked for a mixed-reality version of the breathing guide. The
+webcam's image becomes a mirror and the guide's light sits on the person's
+heart. As the breaths go by, the room fades away and a translucent field of
+light (the "pneumatic smoke body" of the VR experiences) appears round the
+body. This is Practice One. Practice Two, the hand movement (hands on the
+heart, then forward, then arms opening like two doors, the light travelling
+out and back), waits until this one is finished and reviewed.
+
+- **The guide in mirror mode, not a second guide.** `/meditate/espejo` renders
+  the same `Meditate` component with a `mirror` prop. The rhythms, words,
+  voice, music, timer, facilitator panel, full screen and address-held
+  settings are therefore the guide's own. `/meditate` without the prop is
+  unchanged. The page is unlisted while it is tried out: nothing links to it,
+  and like the whole site it is not indexed (robots.ts).
+- **The heart is found from the shoulders.** The pose model gives the
+  shoulders. The heart is 0.4 shoulder widths below their midpoint, at right
+  angles to the shoulder line, on the midline (`src/domain/mirror.ts`). The
+  light's size follows the shoulder width (0.55 at rest), so it stays in
+  proportion as the person moves nearer or further. A One Euro filter,
+  measured in screen heights, holds the light still through the model's
+  tremble and keeps up with real movement. When the shoulders are lost, the
+  light eases back to the centre and a line asks the person to come into view.
+  When the shoulders take up more than 60 % of the frame, the line asks them to
+  step back.
+- **The dissolve follows breaths, not seconds.** The room starts to fade after
+  the first breath and is gone by the sixth (`dissolveFor`), whatever the
+  rhythm. In a timed session the room comes back over the last three breaths
+  (never quicker than 15 s), so the person ends the session back in the room.
+  A session with no limit, or one ended early, brings the room back over eight
+  seconds after the light's last breath. These are constants for now; they can
+  become a panel setting if the founder wants one.
+- **The body always stays (presence).** After the first test the founder asked
+  that the person never disappear: seeing your own body keeps you present
+  rather than watching a screen. After the third test the founder asked to go
+  further into the virtual. When the room has gone, 3 % of the camera's image
+  of the body remains (`BODY_KEEP` in the layer): first 10 %, then lowered
+  after the fourth test, so the person can only just make themselves out
+  under the light. That trace sits inside the
+  glowing outline and the smoke, which fills the body's shape, so the person
+  sees themselves as a body of light. In mirror mode the guide's words get a
+  soft dark shade to stay legible on it.
+- **Two models: the pose for the heart, the selfie segmenter for the
+  outline.** The pose model (on the GPU where the device allows it) finds the
+  shoulders. The body's outline comes from MediaPipe's selfie segmenter
+  (`public/models/selfie_segmenter.tflite`, 250 KB), always on the CPU. The
+  first version took the outline from the pose model's own mask on the GPU.
+  In this release, reading that mask back gives only zeros, so in the
+  founder's test there was no outline and no field. The pose model on the CPU
+  would cost 20-35 ms a frame; the segmenter costs a few.
+- **The body of light has its own colour and dials** (fifth test: the founder
+  found it too blue and wanted to author it). The whole field (smoke, aura,
+  rim, outline) takes one colour, purple by default (`#8251ff`), as three
+  tones: deep, itself and pale. It no longer follows the light's palette. On
+  the mirror the facilitator panel gains a third tab, "Cuerpo", with that
+  colour and seven dials: body visible, smoke reach, density, detail, speed,
+  aura and outline (`BodySettings` in `src/domain/mirror.ts`). Like the
+  guide's other settings they travel in the address (`bk`, `br`, `bd`, `bx`,
+  `bs`, `ba`, `bo`, `bc`) and in saved setups, and a plain address stays
+  plain. On `/meditate` the tab does not exist.
+- **The mirror page never scrolls** (`overflow: clip`). Opening the panel
+  scrolled the page sideways, which moved the picture away from the light
+  pinned to the screen.
+- **MediaPipe's status notes are kept out of the console.** Its engine prints
+  "INFO: Created TensorFlow Lite XNNPACK delegate for CPU." and glog warnings
+  through console.error, which the Next dev overlay counted as an issue. The
+  engine binds console.error when each model is created, so `quietly` in
+  camera.ts stands in a filter for that moment only. It drops lines that
+  begin "INFO:" or "I…"/"W…" plus four digits, and passes everything else,
+  real errors included.
+- **The field of light is one WebGL pass** (`mirror/mirror-layer.tsx`). It
+  draws the camera's image, mirrored and cropped to cover the screen. The
+  outline is blurred three times on the CPU (near, far and wide) and sent as one texture.
+  From it the shader draws, in the palette's colours and swelling with each
+  in-breath:
+  - a line of light on the outline;
+  - a glow just outside it;
+  - a wider aura;
+  - an energy smoke that fills the body and billows a little way off it.
+    After the fifth test its texture became the light's own organic cloud
+    (breath-orb.tsx: a slow warp, a cloud and finer wisps), here rising; the
+    broad noise before it read as waves. It can never pass the widest blur of
+    the outline, so it keeps a set distance from the body however it is
+    tuned.
+  After the founder's second test the small dot particles were removed: the
+  smoke follows the founder's reference images of the VR "smoke body"
+  (violet fields, soft and blurred). The founder liked the aura and outline,
+  which stay as they were. There are no lights in the hands yet.
+  Where WebGL is missing, the plain mirrored video shows without the field.
+- **The image never leaves the browser.** Frames go to a `<video>` and to the
+  pose model in the tab, and are then dropped: nothing is recorded, stored or
+  sent. The model (`public/models/pose_landmarker_lite.task`) and MediaPipe's
+  WebAssembly runtime are served from this site, never from a CDN. The runtime
+  is copied from `node_modules` before `dev` and `build`
+  (`scripts/copy-mediapipe.mjs`) and is not committed. The page's
+  Content-Security-Policy is `connect-src 'self'`, so no script on it can send
+  anything to another site. Its Permissions-Policy allows the camera to this
+  site only, and no microphone.
+- **A camera picker, when there is more than one camera.** Laptops with a desk
+  camera, virtual cameras (OBS) and phones offer several, and the browser's
+  first choice is often the wrong one. Once the camera is allowed (only then
+  does the browser name them), a menu beside the timer lists them and switches
+  live, without leaving the mirror. The choice holds for the visit only:
+  nothing goes to storage, as in D-120. A camera that is unplugged
+  mid-session falls back to the browser's own choice.
+- **MediaPipe is pinned to 0.10.34.** Every 1.x release (from 1.0.0, July 2026)
+  starts a usage logger on each task that posts statistics to
+  `odml.pa.googleapis.com` once a minute, and there is no option to turn it
+  off. 0.10.34 has no logger. The CSP would block the logger anyway, but the
+  page should not even try to send. A test checks the pin. Before upgrading,
+  check the new bundle for outbound calls.
+- **Light enough to run on a laptop.** The pose model reads a 320-pixel-wide
+  copy of the frame at most every 30 ms, on the GPU where the device allows it
+  and on the CPU otherwise. The full-screen pass draws no more than one pixel
+  per CSS pixel. This was checked in Chrome with its fake camera: the model was
+  ready in about 5 s, only this site was contacted, and there were no errors.
+  The outline, field and return were then checked with a still photo of a
+  person as the fake camera (MediaPipe's own test portrait, used locally
+  only).
+  The tracking itself needs a person in front of a real camera, which is the
+  founder's test.
+
 ## D-178 · 2026-12-18 · Equipment pages: getting the headset ready and sending it back
 
 *The clip player, the clip files and the page layout were changed the same day by D-179.*
@@ -7044,7 +7167,6 @@ both.
 - Clip ids in `scripts/equipment-pages/pages.ts` are now the file-name prefix
   as a string ("02", "07a").
 
-
 ## D-182 · 2026-12-18 · Step 5 (Wi-Fi): the founder's text beside one screen recording
 
 *Replaced by D-183: one screenshot per step, the recording taken off the page.*
@@ -7184,6 +7306,11 @@ both.
   calendar still shows group sessions only.
 - D-137: a booked screening cannot be rescheduled from its card, and a second
   screening cannot be booked there; both still happen on the participant page.
+
+- D-177: before the breathing mirror is linked from anywhere, should the
+  privacy policy say that the page uses the camera only in the visitor's
+  browser, with nothing recorded or sent? We process nothing, but a visitor
+  may still expect to read about it there.
 
 - The breathing guide now keeps two things in the visitor's browser storage
   when a facilitator uses them (D-120): the panel mode and named saved

@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Vendored scroll-craft engine, kept byte-identical to the skill (docs/landing-page.md).
     "public/landing/scrollcraft.js",
+    // MediaPipe's runtime, copied from node_modules before dev and build (D-177).
+    "public/mediapipe/**",
   ]),
 ]);
 

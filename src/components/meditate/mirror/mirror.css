@@ -1,0 +1,97 @@
+/* ============================================================================
+   The breathing mirror at /meditate/espejo (D-177). Builds on meditate.css:
+   the picture (mirror-layer.tsx) sits between the starfield and the stage,
+   and the light leaves the stage's layout to be placed on the heart.
+   ========================================================================== */
+
+.m-mirror {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.m-mirror__canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The camera's own picture, shown only where WebGL cannot draw (then without the field of light). */
+.m-mirror__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  opacity: 0;
+  transition: opacity 600ms var(--cl-ease-presence);
+}
+.meditate:not([data-mirror-gl]) .m-mirror[data-camera="on"] .m-mirror__video { opacity: 1; }
+
+/* A shade at the top and bottom, so the bar, the words and the dock read over any room. */
+.m-mirror::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, rgb(3 4 11 / 0.78), rgb(3 4 11 / 0.3) 24%, transparent 42%),
+    linear-gradient(to bottom, rgb(3 4 11 / 0.55), transparent 16%);
+  opacity: 0;
+  transition: opacity 1s var(--cl-ease-presence);
+}
+.m-mirror[data-camera="on"]::after { opacity: 1; }
+
+/* The light: out of the stage's flow, placed every frame by mirror-layer.tsx (it falls back to the centre). */
+.meditate[data-mirror] .m-breath {
+  position: fixed;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+/* The words keep to the bottom of the stage, clear of the body. */
+.meditate[data-mirror] .m-guide { grid-row: 2; }
+/* The picture is drawn inside the page and the light is pinned to the screen:
+   the page must never scroll (opening the panel used to scroll it sideways
+   and part them). Unlike hidden, clip forbids scrolling it from script too. */
+.meditate[data-mirror] { overflow: clip; }
+/* The words sit on the body of light: a soft dark shade keeps them legible on pale violet. */
+.meditate[data-mirror] :is(.m-word, .m-count) { text-shadow: 0 0 0.9rem rgb(8 6 24 / 0.75), 0 0 2.2rem rgb(var(--m-b) / 0.45); }
+/* The panel no longer pushes the stage aside: the light belongs to the body, not to the stage. */
+.meditate[data-mirror][data-panel] :is(.m-stage, .m-dock) { transform: none; }
+
+/* ------------------------------------------------------------- the camera */
+.m-camera { display: grid; justify-items: center; gap: 0.6rem; margin-top: 0.4rem; }
+.m-camera__button { min-height: 2.6rem; padding-inline: 1.1rem; font-size: 0.9rem; gap: 0.5rem; }
+.m-camera__button:focus-visible { outline: 2px solid var(--sc-accent); outline-offset: 2px; }
+.m-camera__note { max-width: 26rem; font-size: 0.82rem; line-height: 1.5; color: var(--sc-ink-soft); }
+
+/* Come into view, or step back: a quiet line under the bar, whatever the session is doing. */
+.m-mirror-hint {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 2;
+  margin: 0;
+  pointer-events: none;
+}
+.m-mirror-hint > span {
+  display: inline-block;
+  padding: 0.45rem 0.95rem;
+  border-radius: var(--cl-pill);
+  border: 1px solid var(--cl-line);
+  background: color-mix(in oklab, #070914 72%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-size: 0.85rem;
+  color: var(--sc-ink);
+  white-space: nowrap;
+  animation: m-rise 600ms var(--cl-ease-presence) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-mirror-hint > span { animation: none; }
+}
+
+/* Which camera: beside the timer, styled like it; long names are cut short. */
+.m-camera-pick select { max-width: min(15rem, 60vw); text-overflow: ellipsis; }
+
+/* The panel's body tab: the colour on its own row, reset under the dials. */
+.m-body-color { grid-template-columns: auto 1fr auto; justify-items: start; align-items: center; gap: 0.75rem; margin-bottom: 0.25rem; }
+.m-body-reset { justify-self: start; margin-top: 0.4rem; }

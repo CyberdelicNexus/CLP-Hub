@@ -55,3 +55,6 @@ scrollcraft/builds/*/lab/*/*
 !scrollcraft/builds/*/lab/*/sheet.png
 !scrollcraft/builds/*/lab/*/report.json
 !scrollcraft/builds/*/lab/*/results.json
+
+# MediaPipe runtime, copied from node_modules before dev and build (scripts/copy-mediapipe.mjs)
+/public/mediapipe/

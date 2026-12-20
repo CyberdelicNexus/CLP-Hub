@@ -6,8 +6,10 @@ import { Maximize, Minimize, Pause, Play, RotateCcw, SlidersHorizontal } from "l
 import { LanguageSwitch } from "@/components/landing/language-switch";
 import { StarField } from "@/components/landing/star-field";
 import { fill, type MeditateCopy } from "@/content/meditate";
-import { breathLevel, MUSIC_TRACKS, PHASES, phaseAt, TIMER_MINUTES, TRANSITION_SOUNDS, toSearch, type MeditateSettings, type Phase } from "@/domain/breathing";
+import type { MirrorCopy } from "@/content/mirror";
+import { breathLevel, cycleLength, MUSIC_TRACKS, PHASES, phaseAt, TIMER_MINUTES, TRANSITION_SOUNDS, toSearch, type MeditateSettings, type Phase } from "@/domain/breathing";
 import type { PublicLocale } from "@/domain/locale";
+import type { Journey } from "@/domain/mirror";
 import { MEDITATE_RETURN } from "@/domain/navigation";
 import { BreathOrb } from "./breath-orb";
 import { FacilitatorPanel } from "./facilitator-panel";
@@ -16,6 +18,9 @@ import { output } from "./audio-out";
 import { Music } from "./music";
 import { Ocean } from "./ocean";
 import { paletteFor } from "./palettes";
+import { MirrorCamera } from "./mirror/camera";
+import { MirrorHint, MirrorIntro, MirrorPicker, MirrorToggle } from "./mirror/mirror-controls";
+import { MirrorLayer } from "./mirror/mirror-layer";
 
 /**
  * The breathing guide (D-120). One animation loop owns the clock: it works
@@ -25,6 +30,11 @@ import { paletteFor } from "./palettes";
  *
  * The light grows on the in-breath and settles on the out-breath, like the
  * home page's (home.css), between the same two sizes at the default range.
+ *
+ * With `mirror` it is the breathing mirror (D-177): the camera's image behind
+ * the light, the light on the person's heart, and the image dissolving into a
+ * field of light as the breaths go by (mirror/). The session itself, its
+ * sounds, words, timer and panel, are the guide's own.
  */
 export const ROOT_ID = "meditate";
 const COUNT_IN = 3;
@@ -113,7 +123,24 @@ const clock = (seconds: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-export function Meditate({ copy, locale, initial }: { copy: MeditateCopy; locale: PublicLocale; initial: MeditateSettings }) {
+export function Meditate({
+  copy,
+  locale,
+  initial,
+  mirror,
+  body,
+  from = MEDITATE_RETURN,
+}: {
+  copy: MeditateCopy;
+  locale: PublicLocale;
+  initial: MeditateSettings;
+  /** The breathing mirror's words; without them, the plain guide. */
+  mirror?: MirrorCopy["camera"];
+  /** The mirror's body-of-light tab in the facilitator panel. */
+  body?: MirrorCopy["body"];
+  /** The language switch's way back to this page. */
+  from?: string;
+}) {
   const [settings, setSettings] = useState(initial);
   const [status, setStatus] = useState<Status>("idle");
   const [display, setDisplay] = useState<Display>(START);
@@ -129,8 +156,12 @@ export function Meditate({ copy, locale, initial }: { copy: MeditateCopy; locale
   const haloRef = useRef<HTMLSpanElement>(null);
   const ambientRef = useRef<HTMLDivElement>(null);
   const lineRef = useRef<HTMLSpanElement>(null);
+  const breathRef = useRef<HTMLDivElement>(null);
   // A stable box the loop and the light's shader share; not React state, it changes every frame.
   const [level] = useState(() => ({ current: 0.3 }));
+  // Where the session is, for the mirror's dissolve; written by the loop every frame.
+  const [journey] = useState<{ current: Journey }>(() => ({ current: { status: "idle", breathing: 0, cycle: 1, length: 0, ended: 0 } }));
+  const [camera] = useState(() => (mirror ? new MirrorCamera() : null));
 
   // What the loop reads each frame.
   const live = useRef({ settings, status, reduced });
@@ -337,6 +368,12 @@ export function Meditate({ copy, locale, initial }: { copy: MeditateCopy; locale
       // The ending moves at a third of the pace of a breath.
       if (st !== "paused") shown += (target - shown) * (1 - Math.exp(-dt * (st === "done" ? 1.6 : 9)));
       level.current = shown;
+      const j = journey.current;
+      j.status = st;
+      j.breathing = Math.max(0, c.elapsed - c.countIn);
+      j.cycle = cycleLength(s.pattern);
+      j.length = s.minutes * 60;
+      j.ended = c.ended;
 
       const depth = s.depth * (still ? 0.35 : 1);
       const orb = orbRef.current;
@@ -362,7 +399,7 @@ export function Meditate({ copy, locale, initial }: { copy: MeditateCopy; locale
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [copy, cue, level, say, transition]);
+  }, [copy, cue, journey, level, say, transition]);
 
   /* ------------------------------------------------------------ music */
   const { musicSource } = settings;
@@ -580,6 +617,8 @@ export function Meditate({ copy, locale, initial }: { copy: MeditateCopy; locale
   useEffect(() => () => {
     if (localTrack) URL.revokeObjectURL(localTrack.url);
   }, [localTrack]);
+  // The camera goes off with the page.
+  useEffect(() => () => camera?.dispose(), [camera]);
 
   /* ------------------------------------------------------------ render */
   const palette = paletteFor(settings);
@@ -608,16 +647,30 @@ export function Meditate({ copy, locale, initial }: { copy: MeditateCopy; locale
       data-calm={calm && active && !panelOpen ? "" : undefined}
       data-still={status === "paused" || reduced ? "" : undefined}
       data-panel={panelOpen ? "" : undefined}
+      data-mirror={camera ? "" : undefined}
     >
       {settings.stars ? <StarField rootId={ROOT_ID} /> : null}
       <div className="m-ambient" ref={ambientRef} aria-hidden />
+      {camera ? (
+        <MirrorLayer
+          camera={camera}
+          level={level}
+          journey={journey}
+          breathRef={breathRef}
+          rootRef={rootRef}
+          size={settings.size}
+          body={settings.body}
+          still={status === "paused" || reduced}
+        />
+      ) : null}
 
       <header className="m-bar m-chrome">
         <Link href="/" className="bar__brand m-brand" title={copy.home}>
           Numadelic
         </Link>
         <div className="m-bar__end">
-          <LanguageSwitch locale={locale} label={copy.language} from={MEDITATE_RETURN} />
+          <LanguageSwitch locale={locale} label={copy.language} from={from} />
+          {camera && mirror ? <MirrorToggle camera={camera} copy={mirror} /> : null}
           {fullscreenSupported ? (
             <button
               type="button"
@@ -643,7 +696,8 @@ export function Meditate({ copy, locale, initial }: { copy: MeditateCopy; locale
       </header>
 
       <main className="m-stage">
-        <div className="m-breath" aria-hidden>
+        {camera && mirror ? <MirrorHint camera={camera} copy={mirror} /> : null}
+        <div className="m-breath" ref={breathRef} aria-hidden>
           <span className="m-halo" ref={haloRef} />
           <span className="m-orb" ref={orbRef}>
             <span className="m-orb__core" />
@@ -669,6 +723,7 @@ export function Meditate({ copy, locale, initial }: { copy: MeditateCopy; locale
             <div className="m-intro">
               <h1 className="cl-title m-title">{copy.title}</h1>
               <p className="m-lead">{copy.intro}</p>
+              {camera && mirror ? <MirrorIntro camera={camera} copy={mirror} /> : null}
             </div>
           ) : status === "done" ? (
             <div className="m-intro m-done" role="status">
@@ -729,6 +784,7 @@ export function Meditate({ copy, locale, initial }: { copy: MeditateCopy; locale
               ))}
             </select>
           </label>
+          {camera && mirror ? <MirrorPicker camera={camera} copy={mirror} /> : null}
           {session ? (
             <span className="m-readout" aria-label={timed ? copy.timer.remaining : copy.timer.elapsed}>
               {readout}
@@ -752,6 +808,7 @@ export function Meditate({ copy, locale, initial }: { copy: MeditateCopy; locale
         localTrack={localTrack?.name ?? null}
         onTrack={chooseTrack}
         musicError={musicError}
+        body={mirror ? body : undefined}
       />
     </div>
   );

@@ -8,6 +8,7 @@
  * facilitator can prepare a session on one screen and open the same link on
  * another.
  */
+import { BODY_DEFAULTS, bodyToSearch, parseBody, type BodySettings } from "./mirror";
 
 export const PHASES = ["inhale", "holdIn", "exhale", "holdOut"] as const;
 export type Phase = (typeof PHASES)[number];
@@ -183,6 +184,8 @@ export interface MeditateSettings {
   softness: number;
   core: number;
   fringe: number;
+  /** The breathing mirror's body of light (mirror.ts); the plain guide ignores it. */
+  body: BodySettings;
 }
 
 export const DEFAULT_SETTINGS: MeditateSettings = {
@@ -219,6 +222,7 @@ export const DEFAULT_SETTINGS: MeditateSettings = {
   softness: 1,
   core: 1,
   fringe: 1,
+  body: BODY_DEFAULTS,
 };
 
 export const SHAPE_KEYS = ["organic", "edge", "texture", "softness", "core", "fringe"] as const;
@@ -300,6 +304,7 @@ export function toSearch(s: MeditateSettings): string {
   for (const key of COLOR_KEYS) {
     if (s.colors[key] !== d.colors[key]) q.set(COLOR_PARAMS[key], s.colors[key].slice(1));
   }
+  bodyToSearch(s.body, q);
   const out = q.toString();
   return out ? `?${out}` : "";
 }
@@ -341,5 +346,6 @@ export function parseSettings(q: URLSearchParams): MeditateSettings {
     const hex = `#${q.get(COLOR_PARAMS[key]) ?? ""}`.toLowerCase();
     if (HEX.test(hex)) s.colors[key] = hex;
   }
+  s.body = parseBody(q);
   return s;
 }

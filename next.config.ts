@@ -11,6 +11,21 @@ const nextConfig: NextConfig = {
     // visibly at the default 75.
     qualities: [75, 90],
   },
+  async headers() {
+    return [
+      {
+        // The breathing mirror (D-177) reads the camera. The page may fetch and
+        // connect to this site only, so no script on it (the pose model's
+        // library included) can send anything elsewhere; and only this site
+        // may ask for the camera.
+        source: "/meditate/espejo",
+        headers: [
+          { key: "Content-Security-Policy", value: "connect-src 'self'" },
+          { key: "Permissions-Policy", value: "camera=(self), microphone=()" },
+        ],
+      },
+    ];
+  },
 };
 
 export default withNextIntl(nextConfig);

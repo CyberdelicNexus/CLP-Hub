@@ -33,6 +33,8 @@ import {
   type TransitionSound,
 } from "@/domain/breathing";
 import type { PublicLocale } from "@/domain/locale";
+import type { MirrorCopy } from "@/content/mirror";
+import { BODY_DEFAULTS, BODY_RANGE_KEYS, BODY_RANGES, type BodyRangeKey } from "@/domain/mirror";
 import { localStore } from "./local-store";
 import { colorsOf, paletteFor } from "./palettes";
 
@@ -48,6 +50,9 @@ import { colorsOf, paletteFor } from "./palettes";
  * sounds, a custom gradient, the light's shape, the background's direction,
  * and saving settings under a name. Switching mode changes only what is
  * shown, never the settings themselves.
+ *
+ * On the breathing mirror (D-177) a third tab, "Cuerpo", holds the body of
+ * light's dials alone, so the founder can author it while watching it.
  *
  * Both modes open with the presets: the two shapes of the light (Simétrica,
  * Asimétrica) and every saved setup, one tap each, so whoever runs a session
@@ -68,8 +73,8 @@ const canPlayTracks = () => {
   return playableCache;
 };
 
-type Mode = "simple" | "advanced";
-const modeStore = localStore<Mode>("numadelic.meditate.mode", "simple", (v): v is Mode => v === "simple" || v === "advanced");
+type Mode = "simple" | "advanced" | "body";
+const modeStore = localStore<Mode>("numadelic.meditate.mode", "simple", (v): v is Mode => v === "simple" || v === "advanced" || v === "body");
 
 /** A saved setup: a name and the same query string a shared link carries. */
 interface SavedSettings {
@@ -99,6 +104,7 @@ export function FacilitatorPanel({
   localTrack,
   onTrack,
   musicError,
+  body,
 }: {
   open: boolean;
   onClose: () => void;
@@ -110,12 +116,17 @@ export function FacilitatorPanel({
   localTrack: string | null;
   onTrack: (file: File | null) => void;
   musicError: boolean;
+  /** On the breathing mirror: the words of the body of light's tab. */
+  body?: MirrorCopy["body"];
 }) {
   const [copied, setCopied] = useState(false);
   const t = copy.panel;
   const playable = useSyncExternalStore(noSubscription, canPlayTracks, allPlayable);
-  const mode = useSyncExternalStore(modeStore.subscribe, modeStore.get, modeStore.server);
+  const stored = useSyncExternalStore(modeStore.subscribe, modeStore.get, modeStore.server);
+  // The body tab exists only on the mirror; anywhere else it opens as the simple mode.
+  const mode: Mode = stored === "body" && !body ? "simple" : stored;
   const advanced = mode === "advanced";
+  const bodyTab = mode === "body" && body ? body : null;
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
 
   const set = (patch: Partial<MeditateSettings>) => {
@@ -147,13 +158,18 @@ export function FacilitatorPanel({
         </button>
       </div>
       <div className="m-modes" role="radiogroup" aria-label={t.modes.label}>
-        {(["simple", "advanced"] as const).map((m) => (
+        {(body ? (["simple", "advanced", "body"] as const) : (["simple", "advanced"] as const)).map((m) => (
           <button key={m} type="button" role="radio" aria-checked={mode === m} className="m-mode" onClick={() => modeStore.set(m)}>
-            {t.modes[m]}
+            {m === "body" ? body?.tab : t.modes[m]}
           </button>
         ))}
       </div>
-      <p className="m-panel__note">{advanced ? t.modes.advancedNote : t.modes.simpleNote}</p>
+      <p className="m-panel__note">{bodyTab ? bodyTab.note : advanced ? t.modes.advancedNote : t.modes.simpleNote}</p>
+
+      {bodyTab ? (
+        <BodySection copy={bodyTab} settings={settings} set={set} format={number} />
+      ) : (
+        <>
 
       <section className="m-panel__section" aria-labelledby="m-s-presets">
         <h3 id="m-s-presets" className="cl-eyebrow">
@@ -367,8 +383,10 @@ export function FacilitatorPanel({
           </>
         ) : null}
       </section>
+        </>
+      )}
 
-      {advanced ? <SavedSettingsSection copy={copy} saved={saved} current={current} onApply={onChange} /> : null}
+      {advanced || bodyTab ? <SavedSettingsSection copy={copy} saved={saved} current={current} onApply={onChange} /> : null}
 
       <div className="m-panel__actions">
         <button
@@ -468,6 +486,53 @@ function SavedSettingsSection({
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/** The body of light's dials (mirror only): its colour, then each part of it. */
+function BodySection({
+  copy,
+  settings,
+  set,
+  format,
+}: {
+  copy: MirrorCopy["body"];
+  settings: MeditateSettings;
+  set: (patch: Partial<MeditateSettings>) => void;
+  format: Intl.NumberFormat;
+}) {
+  const b = settings.body;
+  const change = (patch: Partial<MeditateSettings["body"]>) => set({ body: { ...b, ...patch } });
+  const shown = (k: BodyRangeKey) => (k === "keep" || k === "reach" || k === "detail" ? `${Math.round(b[k] * 100)}%` : `${format.format(b[k])}×`);
+  return (
+    <section className="m-panel__section" aria-labelledby="m-s-body">
+      <h3 id="m-s-body" className="cl-eyebrow">
+        {copy.title}
+      </h3>
+      <label className="m-color m-body-color">
+        <input type="color" value={b.color} onChange={(e) => change({ color: e.target.value.toLowerCase() })} />
+        <span>{copy.color}</span>
+        <output>{b.color}</output>
+      </label>
+      {BODY_RANGE_KEYS.map((k) => (
+        <label key={k} className="m-field">
+          <span>{copy.ranges[k]}</span>
+          <input
+            type="range"
+            min={BODY_RANGES[k].min}
+            max={BODY_RANGES[k].max}
+            step={BODY_RANGES[k].step}
+            value={b[k]}
+            onChange={(e) => change({ [k]: Number(e.target.value) })}
+          />
+          <output>{shown(k)}</output>
+        </label>
+      ))}
+      <button type="button" className="cl-ghost m-body-reset" onClick={() => set({ body: BODY_DEFAULTS })}>
+        <RotateCcw size={16} aria-hidden />
+        <span>{copy.reset}</span>
+      </button>
     </section>
   );
 }
