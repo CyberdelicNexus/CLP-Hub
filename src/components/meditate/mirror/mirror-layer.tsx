@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import { bindNoise } from "@/components/landing/orb-noise";
-import { coverFit, dissolveFor, framingOf, headPose, headTurn, heartFrom, OneEuro, ORB_SPAN, toView, viewToSource, BODY_GRADIENTS, type BodySettings, type Heart, type Journey } from "@/domain/mirror";
+import { coverFit, dissolveFor, framingOf, headPose, headTurn, heartFrom, OneEuro, ORB_SPAN, toView, viewToSource, BLEND_MODES, BODY_GRADIENTS, FOG_TEXTURES, VEIN_TEXTURES, type BodySettings, type Heart, type Journey } from "@/domain/mirror";
 import { MirrorCamera } from "./camera";
 import { FLOW_FRAG, PICTURE_FRAG, SMOKE_FRAG, VERT } from "./shaders";
+import { textureStores, type TextureSlot } from "./textures";
 
 /**
  * The breathing mirror's picture (D-177): the camera's image, mirrored, behind
@@ -238,6 +239,10 @@ export function MirrorLayer(props: MirrorLayerProps) {
         const shader = gl.createShader(type)!;
         gl.shaderSource(shader, source);
         gl.compileShader(shader);
+        // A shader that does not compile leaves the plain camera image: say why, so it is never silent.
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) {
+          console.error(`Mirror shader did not compile: ${gl.getShaderInfoLog(shader) ?? ""}`);
+        }
         return shader;
       };
       const link = (frag: string) => {
@@ -258,7 +263,8 @@ export function MirrorLayer(props: MirrorLayerProps) {
         gl.enableVertexAttribArray(0);
         gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-        // Texture units: 0 the noise, 1 the camera's image, 2 the outline, 3 the movement, 4 the smoke; 5 for making textures.
+        // Texture units: 0 the noise, 1 the camera's image, 2 the outline, 3 the movement, 4 the smoke; 5 for making textures;
+        // 6 and 7 the facilitator's own fog and vein textures (D-198).
         gl.useProgram(picture);
         bindNoise(gl, picture);
         const samplers = (program: WebGLProgram | null, units: Record<string, number>) => {
@@ -266,7 +272,7 @@ export function MirrorLayer(props: MirrorLayerProps) {
           gl.useProgram(program);
           for (const [name, unit] of Object.entries(units)) gl.uniform1i(gl.getUniformLocation(program, name), unit);
         };
-        samplers(picture, { uNoise: 0, uVideo: 1, uMask: 2, uSmoke: 4 });
+        samplers(picture, { uNoise: 0, uVideo: 1, uMask: 2, uSmoke: 4, uFogPicture: 6, uVeinPicture: 7 });
         samplers(flowProgram, { uMask: 2, uFlow: 3 });
         samplers(smokeProgram, { uNoise: 0, uMask: 2, uFlow: 3, uSmoke: 4 });
         const locations = <K extends string>(program: WebGLProgram | null, names: Record<K, string>) => {
@@ -288,6 +294,33 @@ export function MirrorLayer(props: MirrorLayerProps) {
         };
         const videoTex = texture(1);
         const maskTex = texture(2);
+        // The facilitator's own textures (D-198), from this browser's storage: tiled, with mipmaps.
+        const pictures = { fog: { unit: 6, tex: texture(6), on: 0 }, vein: { unit: 7, tex: texture(7), on: 0 } };
+        const loadPicture = (slot: TextureSlot) => {
+          const url = textureStores[slot].get();
+          const target = pictures[slot];
+          if (!url) {
+            target.on = 0;
+            return;
+          }
+          const image = new Image();
+          image.onload = () => {
+            if (gl.isContextLost() || textureStores[slot].get() !== url) return;
+            gl.activeTexture(gl.TEXTURE0 + target.unit);
+            gl.bindTexture(gl.TEXTURE_2D, target.tex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
+            gl.generateMipmap(gl.TEXTURE_2D);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+            target.on = 1;
+          };
+          image.src = url;
+        };
+        const stopWatching = (["fog", "vein"] as const).map((slot) => {
+          loadPicture(slot);
+          return textureStores[slot].subscribe(() => loadPicture(slot));
+        });
         // WebGL2 keeps the camera's image with its smaller copies (mipmaps): the relief reads the form from
         // them, the light and shade of brow, cheekbones and eyes without any detail, and nothing leaves the GPU.
         const reliefOn = gl2 ? 1 : 0;
@@ -405,6 +438,17 @@ export function MirrorLayer(props: MirrorLayerProps) {
             heart: "uHeart",
             stops: "uStops",
             stopCount: "uStopCount",
+            auraStops: "uAuraStops",
+            auraCount: "uAuraCount",
+            lineStops: "uLineStops",
+            lineCount: "uLineCount",
+            fogTexture: "uFogTexture",
+            veinTexture: "uVeinTexture",
+            veinBlend: "uVeinBlend",
+            fogPictureOn: "uFogPictureOn",
+            veinPictureOn: "uVeinPictureOn",
+            auraBlend: "uAuraBlend",
+            lineBlend: "uLineBlend",
             gradient: "uGradient",
             colorShift: "uColorShift",
           }),
@@ -524,18 +568,35 @@ export function MirrorLayer(props: MirrorLayerProps) {
           gl.uniform2f(at1.heart, v.heart[0], v.heart[1]);
           gl.uniform1f(at1.gradient, BODY_GRADIENTS.indexOf(b.gradient));
           gl.uniform1f(at1.colorShift, v.colorShift);
-          const colors = b.colors.join();
+          gl.uniform1f(at1.fogTexture, FOG_TEXTURES.indexOf(b.fogTexture));
+          gl.uniform1f(at1.veinTexture, VEIN_TEXTURES.indexOf(b.veinTexture));
+          gl.uniform1f(at1.veinBlend, BLEND_MODES.indexOf(b.veinBlend));
+          gl.uniform1f(at1.fogPictureOn, pictures.fog.on);
+          gl.uniform1f(at1.veinPictureOn, pictures.vein.on);
+          gl.uniform1f(at1.auraBlend, BLEND_MODES.indexOf(b.auraBlend));
+          gl.uniform1f(at1.lineBlend, BLEND_MODES.indexOf(b.outlineBlend));
+          const colors = `${b.colors.join()}|${b.auraColors.join()}|${b.outlineColors.join()}`;
           if (stopsOf !== colors) {
             stopsOf = colors;
-            const { stops, count } = bodyStops(b.colors);
-            gl.uniform3fv(at1.stops, stops);
-            gl.uniform1f(at1.stopCount, count);
+            const smoke = bodyStops(b.colors);
+            gl.uniform3fv(at1.stops, smoke.stops);
+            gl.uniform1f(at1.stopCount, smoke.count);
+            // No colours of their own: a count of 0, and the shader follows the smoke's.
+            const aura = bodyStops(b.auraColors.length ? b.auraColors : b.colors);
+            gl.uniform3fv(at1.auraStops, aura.stops);
+            gl.uniform1f(at1.auraCount, b.auraColors.length ? aura.count : 0);
+            const line = bodyStops(b.outlineColors.length ? b.outlineColors : b.colors);
+            gl.uniform3fv(at1.lineStops, line.stops);
+            gl.uniform1f(at1.lineCount, b.outlineColors.length ? line.count : 0);
           }
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         };
-        disposeGl = release;
+        disposeGl = () => {
+          release();
+          for (const stop of stopWatching) stop();
+        };
         root.setAttribute("data-mirror-gl", keepable ? "kept" : "");
       }
     }

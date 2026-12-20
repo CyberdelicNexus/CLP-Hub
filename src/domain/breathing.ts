@@ -141,9 +141,10 @@ export interface MeditateSettings {
   guidance: boolean;
   /** Seconds left in the phase. */
   countdown: boolean;
-  /** A thin line above the words that fills with each phase. */
-  ring: boolean;
-  /** The number of breaths taken. */
+  /**
+   * The number of breaths taken. Off whenever the page opens (D-199): it is
+   * never written to a link or a saved setup, only switched on for a session.
+   */
   cycles: boolean;
   /** "Prepárate" and three seconds before the first breath. */
   countIn: boolean;
@@ -193,7 +194,6 @@ export const DEFAULT_SETTINGS: MeditateSettings = {
   pattern: { ...PATTERN_PRESETS.calm },
   guidance: true,
   countdown: true,
-  ring: true,
   cycles: false,
   countIn: true,
   phaseSound: "none",
@@ -259,8 +259,12 @@ export const RANGES = {
 } as const;
 export type RangeKey = keyof typeof RANGES;
 
-const TOGGLES = { guidance: "g", countdown: "n", ring: "r", cycles: "c", countIn: "i", voice: "v", stars: "st", music: "mu" } as const;
+// The progress line ("r") is gone (D-199): an old link that carries it is read without it.
+const TOGGLES = { guidance: "g", countdown: "n", cycles: "c", countIn: "i", voice: "v", stars: "st", music: "mu" } as const;
 export type ToggleKey = keyof typeof TOGGLES;
+/** Toggles that start off on every visit and never travel in a link (D-199). */
+const SESSION_ONLY: readonly ToggleKey[] = ["cycles"];
+const LINKED_TOGGLES = (Object.entries(TOGGLES) as [ToggleKey, string][]).filter(([key]) => !SESSION_ONLY.includes(key));
 const NUMBERS = { volume: "vol", musicVolume: "mv", size: "sz", depth: "dp", drift: "dr", glow: "gl", ambient: "am", angle: "an", organic: "og", edge: "eg", texture: "tx", softness: "sf", core: "co", fringe: "fr" } as const satisfies Record<RangeKey, string>;
 
 const COLOR_PARAMS = { light: "cl", a: "ca", b: "cb" } as const satisfies Record<keyof CustomColors, string>;
@@ -287,7 +291,7 @@ export function toSearch(s: MeditateSettings): string {
   const q = new URLSearchParams();
   const d = DEFAULT_SETTINGS;
   if (PHASES.some((ph) => s.pattern[ph] !== d.pattern[ph])) q.set("p", PHASES.map((ph) => s.pattern[ph]).join("-"));
-  for (const [key, short] of Object.entries(TOGGLES) as [ToggleKey, string][]) {
+  for (const [key, short] of LINKED_TOGGLES) {
     if (s[key] !== d[key]) q.set(short, s[key] ? "1" : "0");
   }
   for (const [key, short] of Object.entries(NUMBERS) as [RangeKey, string][]) {
@@ -319,7 +323,7 @@ export function parseSettings(q: URLSearchParams): MeditateSettings {
   }
   s.preset = presetOf(s.pattern);
 
-  for (const [key, short] of Object.entries(TOGGLES) as [ToggleKey, string][]) {
+  for (const [key, short] of LINKED_TOGGLES) {
     const v = q.get(short);
     if (v === "1" || v === "0") s[key] = v === "1";
   }

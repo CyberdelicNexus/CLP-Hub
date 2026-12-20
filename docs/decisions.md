@@ -7567,6 +7567,122 @@ both.
   from the bucket (from 50–98 s); with the bucket blocked, ready from this
   site's copies; body tracked, no console errors.
 
+## D-196 · 2026-12-20 · The aura and the outline get their own colours; the fog and the veins get textures
+
+- The founder asked to colour the aura and the outline, with a choice between
+  a solid colour and a gradient, and for texture options for the fog and
+  the veins.
+- **Aura and outline colours.** Each has "Como el humo" (as before: the aura
+  in the smoke's colours, the outline nearly white with their tint),
+  "Sólido" (one colour) or "Degradado" (two to four). The aura's gradient
+  runs from the body outwards, the outline's from head to feet; both move
+  with the colours' flow dial, which now shows whenever any of the three has
+  a gradient. In the address: `bac` and `boc`, colours joined by "-" like
+  `bc`; absent means "like the smoke", so every older link looks as it did.
+- **Fog textures** (`bnt`): Suave (as before), Nubes (broad billows with gaps),
+  Grano fino, Hebras (drawn out upwards). **Vein textures** (`bvt`):
+  Cáusticas (as before), Hilos (finer, crisper lines), Anillos (many folds at
+  once, like contour lines), Plasma (soft bright lobes, no lines). All from
+  the same smooth noise and turbulence (D-126).
+- **Balanced by measurement.** At first, threads and rings were about 15×
+  dimmer than the caustics and plasma was flat. The march was run in a
+  script over 20,000 points and each texture scaled so that its average and
+  its brighter tenth match the caustics; plasma was redrawn as lobes so it
+  has the same contrast.
+- Checked on the still and moving test feeds and through the panel itself
+  (the choices land in the address); no console errors.
+
+## D-197 · 2026-12-20 · Blending modes for the veins, the aura and the outline
+
+- The founder asked for blending modes on the veins, the outline and the aura.
+- **Six modes, as in an image editor:** Pantalla (screen, as before), Suma
+  (add, burns towards white), Aclarar (lighten), Superponer (overlay: tints
+  what is under it, so it shows over the smoke only), Diferencia (inverts
+  where layers overlap) and Exclusión (a softer difference). In the address:
+  `bvb`, `bab`, `bob`; absent means screen.
+- **Layers, bottom to top:** fog, veins, the face's relief, aura, outline,
+  then onto the room as before. With every layer on screen this is exactly
+  the earlier picture: the old code toned the sum of the aura, outline and
+  relief and screened it with the smoke, and screening toned layers equals
+  toning their sum. Only when the veins leave screen are fog and veins
+  toned apart, so the veins have a layer of their own to blend.
+- A shader that fails to compile now says so in the console (the page
+  otherwise falls back to the plain camera image without a word), so the
+  page checks catch it: an early version did exactly that and was caught
+  only by looking at the screenshots.
+- Checked with the still test portrait: the default identical to before,
+  mixed modes visibly different; no console errors.
+
+## D-198 · 2026-12-20 · The Cuerpo tab in blocks, body presets, the facilitator's own textures, plasma redrawn
+
+- The founder asked for: body presets (looks for the body only, as the
+  Avanzado tab has Simétrico and Asimétrico; the saved setups stay as they
+  are, whole), the first three being their own setups "Cosmic Spirit Field",
+  "Hard Pulse" and "Warm Pulse", Warm Pulse with its custom light colour;
+  the Cuerpo tab's settings grouped by what they belong to; their own noise
+  textures for the fog and the veins; and a fix for plasma, which showed
+  nothing on their camera.
+- **Blocks.** Humo (colours, gradient, flow, density, reach), Niebla (texture,
+  amount), Venas (texture, blending, amount, detail), Aura (colour, blending,
+  amount), Contorno (colour, blending, amount), Movimiento (speed, trail,
+  swirl, movement response, breath pulse), Cuerpo (visible body, relief).
+  Which dial sits where is `BODY_DIAL_GROUPS`; a test checks every dial is in
+  exactly one block.
+- **Body presets** (`BODY_PRESETS`): a row of chips at the top of the tab,
+  each a saved setup's address. Choosing one sets the body only, and for a
+  preset marked `light` the light's palette and colours too; breathing,
+  music and guidance are left alone. The chip shows as chosen while the body
+  matches it. Five ship, from the founder's saved setups: Cosmic, Spirit,
+  Field, Heart Pulse and Warm Pulse, the last with its warm custom light.
+  ("Cosmic Spirit Field" and "Hard Pulse", as dictated, were read as the
+  saved Cosmic, Spirit and Field, and Heart Pulse.) Each address is cut to
+  its body settings, Warm Pulse's light colours kept; a test holds that.
+  They are written against today's body defaults: if those change, the
+  presets must be written out in full first.
+- **Own textures** ("Propia" in each texture menu): a picture from the
+  facilitator's device, cut to its middle square at 512 × 512 and kept in
+  this browser's storage only (`numadelic.mirror.texture.fog` / `.vein`),
+  never uploaded. The fog reads it as its grain, rising slowly; the veins
+  show it drifting, a second, larger copy brightening and dimming it in
+  passing; the vein detail dial sets how small it tiles. Where there is no
+  picture (a link with "custom" opened elsewhere) the default texture draws.
+- **Plasma redrawn.** D-196 matched it to the caustics on average, but its
+  light spread evenly, and summed through the march's depth its lobes
+  blurred into a flat fill: on a camera, nothing. It is now one sample of
+  the turbulence, not a march, so the lobes keep their shape: about half the
+  area dark, the lobes brighter at their peaks than the caustics.
+- Checked through the panel: the blocks, a texture uploaded and shown, the
+  address carrying `bvt=custom`; the picture veins and fog and the new plasma
+  on the moving test feed; no console errors.
+- The body presets are code, not storage: every visitor on every device sees
+  them, at the top of the Cuerpo tab under its note. The block appears once
+  the list has an entry.
+
+## D-199 · 2026-12-20 · No progress line; the session words at the top; breaths uncounted on every visit
+
+The founder found the progress line distracting, wanted breath counting off
+whenever a session opens, and the words at the top of the screen rather than
+just above the controls, on a phone too, with the seconds above the word.
+
+- **The progress line is gone**, the setting with it (`ring`, `r` in the
+  address, "Línea de progreso"). An old link that carries `r` opens without it.
+- **Counting breaths starts off on every visit.** It can still be switched on
+  in Avanzado for the session at hand, but it is no longer written to a link
+  or a saved setup, and a `c=1` in an old one is ignored, so no address can
+  open with it on.
+- **The cue moves to the top**, on `/meditate` and the mirror alike: the
+  seconds, then the word, then the breath count when it is on. It is placed
+  out of the stage's flow and the guide keeps its height, so the light does
+  not move when the session starts. On a phone with the panel open the stage
+  rises for the sheet; on `/meditate` the cue is moved back down by the same
+  amount so it stays under the bar. The opening and closing words keep
+  their place at the bottom.
+- In the mirror the top of the picture is usually the head, so the words sit
+  over the forehead, legible through their shade. Left as asked; a lower
+  place, or a placement that follows the head, is a later choice.
+- Checked at 1280 × 800 and 390 × 844, on both pages, with the panel open on
+  the phone: no line, no count, the seconds above the word, no page errors.
+
 ## Open questions for researchers
 
 - D-136: the AnumaXR download link and unlock code for messages 24 and 25 —

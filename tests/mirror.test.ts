@@ -15,6 +15,8 @@ import {
 import { PUBLIC_LOCALES } from "@/domain/locale";
 import {
   BODY_DEFAULTS,
+  BODY_DIAL_GROUPS,
+  BODY_PRESETS,
   BODY_RANGE_KEYS,
   BODY_RANGES,
   cameraOptions,
@@ -272,6 +274,66 @@ describe("the breathing mirror (D-177)", () => {
     const odd = parseSettings(new URLSearchParams("bc=111111-zz-222222-333333-444444-555555&bg=sideways")).body;
     expect(odd.colors).toEqual(["#111111", "#222222", "#333333", "#444444"]);
     expect(odd.gradient).toBe(BODY_DEFAULTS.gradient);
+  });
+
+  it("carries the aura's and the outline's own colours and the textures, and old links keep following the smoke (D-196)", () => {
+    const tuned = {
+      ...DEFAULT_SETTINGS,
+      body: { ...BODY_DEFAULTS, auraColors: ["#ffc65c"], outlineColors: ["#4fd8ff", "#ff6ad5"], fogTexture: "wisps" as const, veinTexture: "rings" as const },
+    };
+    const search = toSearch(tuned);
+    expect(search).toContain("bac=ffc65c");
+    expect(search).toContain("boc=4fd8ff-ff6ad5");
+    expect(search).toContain("bnt=wisps");
+    expect(search).toContain("bvt=rings");
+    expect(parseSettings(new URLSearchParams(search)).body).toEqual(tuned.body);
+    // A link from before: follows the smoke, the textures as they were; unknown textures are the default.
+    const old = parseSettings(new URLSearchParams("bc=a050ff&bnt=lava&bvt=")).body;
+    expect(old.auraColors).toEqual([]);
+    expect(old.outlineColors).toEqual([]);
+    expect(old.fogTexture).toBe("soft");
+    expect(old.veinTexture).toBe("caustic");
+    expect(toSearch(DEFAULT_SETTINGS)).not.toMatch(/bac|boc|bnt|bvt/);
+  });
+
+  it("carries a blending mode for the veins, the aura and the outline, screen unless asked (D-197)", () => {
+    const tuned = { ...DEFAULT_SETTINGS, body: { ...BODY_DEFAULTS, veinBlend: "difference" as const, auraBlend: "add" as const, outlineBlend: "overlay" as const } };
+    const search = toSearch(tuned);
+    expect(search).toContain("bvb=difference");
+    expect(search).toContain("bab=add");
+    expect(search).toContain("bob=overlay");
+    expect(parseSettings(new URLSearchParams(search)).body).toEqual(tuned.body);
+    const odd = parseSettings(new URLSearchParams("bvb=multiply&bab=")).body;
+    expect([odd.veinBlend, odd.auraBlend, odd.outlineBlend]).toEqual(["screen", "screen", "screen"]);
+  });
+
+  it("puts every dial of the Cuerpo tab in exactly one block (D-198)", () => {
+    const placed = Object.values(BODY_DIAL_GROUPS).flat();
+    expect([...placed].sort()).toEqual([...BODY_RANGE_KEYS].sort());
+  });
+
+  it("keeps each body preset readable, with a body that differs from the defaults (D-198)", () => {
+    for (const preset of BODY_PRESETS) {
+      expect(preset.name.trim()).not.toBe("");
+      const body = parseSettings(new URLSearchParams(preset.search)).body;
+      expect(body).not.toEqual(BODY_DEFAULTS);
+    }
+    expect(new Set(BODY_PRESETS.map((p) => p.name)).size).toBe(BODY_PRESETS.length);
+  });
+
+  it("ships the founder's five body presets, Warm Pulse with its light (D-198)", () => {
+    expect(BODY_PRESETS.map((p) => p.name)).toEqual(["Cosmic", "Spirit", "Field", "Heart Pulse", "Warm Pulse"]);
+    for (const preset of BODY_PRESETS) {
+      const q = new URLSearchParams(preset.search);
+      // Body settings only, so choosing one leaves the breathing, music and words alone.
+      const outside = [...q.keys()].filter((k) => !k.startsWith("b") && !(preset.light && ["pal", "cl", "ca", "cb"].includes(k)));
+      expect(outside, preset.name).toEqual([]);
+    }
+    const warm = BODY_PRESETS.find((p) => p.name === "Warm Pulse")!;
+    expect(warm.light).toBe(true);
+    const lit = parseSettings(new URLSearchParams(warm.search));
+    expect(lit.palette).toBe("custom");
+    expect(lit.colors).toEqual({ light: "#f9ba71", a: "#ff8c60", b: "#c454a0" });
   });
 
   it("carries the living smoke's dials too, each under its own name", () => {

@@ -130,7 +130,6 @@ export const MEDITATE_COPY: Record<PublicLocale, MeditateCopy> = {
       toggles: {
         guidance: "Palabras de guía",
         countdown: "Cuenta atrás",
-        ring: "Línea de progreso",
         cycles: "Contar respiraciones",
         countIn: "Preparación de 3 segundos",
         voice: "Voz",
@@ -237,7 +236,6 @@ export const MEDITATE_COPY: Record<PublicLocale, MeditateCopy> = {
       toggles: {
         guidance: "Guidance words",
         countdown: "Countdown",
-        ring: "Progress line",
         cycles: "Count breaths",
         countIn: "3-second count-in",
         voice: "Voice",
@@ -344,7 +342,6 @@ export const MEDITATE_COPY: Record<PublicLocale, MeditateCopy> = {
       toggles: {
         guidance: "Palabras de guía",
         countdown: "Conta atrás",
-        ring: "Liña de progreso",
         cycles: "Contar respiracións",
         countIn: "Preparación de 3 segundos",
         voice: "Voz",

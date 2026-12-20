@@ -69,6 +69,16 @@ describe("the breathing guide (D-120)", () => {
     expect(parseSettings(new URLSearchParams(search))).toEqual(custom);
   });
 
+  it("starts every visit with the breaths uncounted, and has no progress line (D-199)", () => {
+    expect(DEFAULT_SETTINGS.cycles).toBe(false);
+    expect("ring" in DEFAULT_SETTINGS).toBe(false);
+    // Counting is switched on for a session only: never written, never read.
+    expect(toSearch({ ...DEFAULT_SETTINGS, cycles: true })).toBe("");
+    expect(parseSettings(new URLSearchParams("c=1")).cycles).toBe(false);
+    // An old link with the line in it still opens, without it.
+    expect(parseSettings(new URLSearchParams("r=1&r=0"))).toEqual(DEFAULT_SETTINGS);
+  });
+
   it("carries a custom gradient and its direction in the address", () => {
     const custom: MeditateSettings = {
       ...DEFAULT_SETTINGS,

@@ -44,14 +44,14 @@
   top: 0;
   will-change: transform;
 }
-/* The words keep to the bottom of the stage, clear of the body. */
+/* The opening words keep to the bottom of the stage; the session cue goes to the top (D-199). */
 .meditate[data-mirror] .m-guide { grid-row: 2; }
 /* The picture is drawn inside the page and the light is pinned to the screen:
    the page must never scroll (opening the panel used to scroll it sideways
    and part them). Unlike hidden, clip forbids scrolling it from script too. */
 .meditate[data-mirror] { overflow: clip; }
 /* The words sit on the body of light: a soft dark shade keeps them legible on pale violet. */
-.meditate[data-mirror] :is(.m-word, .m-count) { text-shadow: 0 0 0.9rem rgb(8 6 24 / 0.75), 0 0 2.2rem rgb(var(--m-b) / 0.45); }
+.meditate[data-mirror] :is(.m-word, .m-count, .m-cycles) { text-shadow: 0 0 0.9rem rgb(8 6 24 / 0.75), 0 0 2.2rem rgb(var(--m-b) / 0.45); }
 /* The panel no longer pushes the stage aside: the light belongs to the body, not to the stage. */
 .meditate[data-mirror][data-panel] :is(.m-stage, .m-dock) { transform: none; }
 
@@ -113,3 +113,20 @@
 :is(.m-body-stop__remove, .m-body-add):hover { border-color: var(--sc-accent); color: var(--sc-ink); }
 :is(.m-body-stop__remove, .m-body-add):focus-visible { outline: 2px solid var(--sc-accent); outline-offset: 2px; }
 .m-body-reset { justify-self: start; margin-top: 0.4rem; }
+
+/* The Cuerpo tab's blocks (D-198): what belongs together, under a small heading, a hairline between blocks. */
+.m-body-group { display: grid; gap: 0.55rem; padding-top: 0.85rem; margin-top: 0.35rem; border-top: 1px solid rgb(255 255 255 / 0.08); }
+.m-body-group:first-of-type { border-top: 0; padding-top: 0.2rem; margin-top: 0; }
+.m-body-group__title { margin: 0; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sc-ink); }
+
+/* The facilitator's own texture (D-198). */
+.m-texture { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; gap: 0.45rem 0.65rem; font-size: 0.8rem; color: var(--sc-ink-soft); }
+.m-texture__preview { grid-row: span 2; width: 3.2rem; height: 3.2rem; border-radius: 0.5rem; background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15); }
+.m-texture__pick { position: relative; display: inline-flex; align-items: center; gap: 0.4rem; justify-self: start; cursor: pointer; }
+.m-texture__pick:only-of-type { grid-column: 2; }
+.m-texture__pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.m-texture__pick:focus-within { outline: 2px solid var(--sc-accent); outline-offset: 2px; }
+.m-texture__pick[aria-busy] { opacity: 0.6; }
+.m-texture__remove { justify-self: start; padding: 0; border: 0; background: none; color: var(--sc-ink-soft); font: inherit; text-decoration: underline; cursor: pointer; }
+.m-texture__remove:hover { color: var(--sc-ink); }
+.m-texture__note { grid-column: 2; margin: 0; font-size: 0.74rem; opacity: 0.75; }

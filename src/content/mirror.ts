@@ -1,5 +1,5 @@
 import type { PublicLocale } from "@/domain/locale";
-import type { BodyGradient, BodyRangeKey } from "@/domain/mirror";
+import type { BlendMode, BodyGradient, FogTexture, VeinTexture, BodyRangeKey } from "@/domain/mirror";
 
 /**
  * The breathing mirror at /meditate/mirror (D-177, D-193): the words that differ
@@ -42,6 +42,23 @@ export interface MirrorCopy {
     removeColor: string;
     gradient: string;
     gradients: Record<BodyGradient, string>;
+    /** The aura's and the outline's colours (D-196): their label, and the three ways to colour them. */
+    auraColor: string;
+    outlineColor: string;
+    colorModes: { smoke: string; solid: string; gradient: string };
+    fogTexture: string;
+    fogTextures: Record<FogTexture, string>;
+    veinTexture: string;
+    veinTextures: Record<VeinTexture, string>;
+    /** Blending modes (D-197): one select each for the veins, the aura and the outline. */
+    veinBlend: string;
+    auraBlend: string;
+    outlineBlend: string;
+    blendModes: Record<BlendMode, string>;
+    /** The facilitator's own texture (D-198). */
+    texture: { upload: string; change: string; remove: string; note: string };
+    /** The panel's blocks, so what belongs together sits together (D-198). */
+    groups: { presets: string; smoke: string; fog: string; veins: string; aura: string; outline: string; motion: string; body: string };
     ranges: Record<BodyRangeKey, string>;
     reset: string;
   };
@@ -78,6 +95,19 @@ export const MIRROR_COPY: Record<PublicLocale, MirrorCopy> = {
       removeColor: "Quitar este color",
       gradient: "Degradado según",
       gradients: { density: "Intensidad del humo", height: "Altura del cuerpo", heart: "Distancia al corazón" },
+      auraColor: "Color del aura",
+      outlineColor: "Color del contorno",
+      colorModes: { smoke: "Como el humo", solid: "Sólido", gradient: "Degradado" },
+      fogTexture: "Textura de la niebla",
+      fogTextures: { soft: "Suave", clouds: "Nubes", grain: "Grano fino", wisps: "Hebras", custom: "Propia" },
+      veinTexture: "Textura de las venas",
+      veinTextures: { caustic: "Cáusticas", threads: "Hilos", rings: "Anillos", plasma: "Plasma", custom: "Propia" },
+      veinBlend: "Fusión de las venas",
+      auraBlend: "Fusión del aura",
+      outlineBlend: "Fusión del contorno",
+      blendModes: { screen: "Pantalla", add: "Suma", lighten: "Aclarar", overlay: "Superponer", difference: "Diferencia", exclusion: "Exclusión" },
+      texture: { upload: "Subir una textura", change: "Cambiar", remove: "Quitar", note: "La imagen se queda en este navegador." },
+      groups: { presets: "Preajustes", smoke: "Humo", fog: "Niebla", veins: "Venas", aura: "Aura", outline: "Contorno", motion: "Movimiento", body: "Cuerpo" },
       ranges: {
         keep: "Cuerpo visible",
         reach: "Alcance del humo",
@@ -128,6 +158,19 @@ export const MIRROR_COPY: Record<PublicLocale, MirrorCopy> = {
       removeColor: "Remove this colour",
       gradient: "Gradient along",
       gradients: { density: "Smoke intensity", height: "Body height", heart: "Distance from the heart" },
+      auraColor: "Aura colour",
+      outlineColor: "Outline colour",
+      colorModes: { smoke: "Same as the smoke", solid: "Solid", gradient: "Gradient" },
+      fogTexture: "Fog texture",
+      fogTextures: { soft: "Soft", clouds: "Clouds", grain: "Fine grain", wisps: "Wisps", custom: "Your own" },
+      veinTexture: "Vein texture",
+      veinTextures: { caustic: "Caustics", threads: "Threads", rings: "Rings", plasma: "Plasma", custom: "Your own" },
+      veinBlend: "Vein blending",
+      auraBlend: "Aura blending",
+      outlineBlend: "Outline blending",
+      blendModes: { screen: "Screen", add: "Add", lighten: "Lighten", overlay: "Overlay", difference: "Difference", exclusion: "Exclusion" },
+      texture: { upload: "Upload a texture", change: "Change", remove: "Remove", note: "The picture stays in this browser." },
+      groups: { presets: "Presets", smoke: "Smoke", fog: "Fog", veins: "Veins", aura: "Aura", outline: "Outline", motion: "Movement", body: "Body" },
       ranges: {
         keep: "Body visible",
         reach: "Smoke reach",
@@ -178,6 +221,19 @@ export const MIRROR_COPY: Record<PublicLocale, MirrorCopy> = {
       removeColor: "Quitar esta cor",
       gradient: "Degradado segundo",
       gradients: { density: "Intensidade do fume", height: "Altura do corpo", heart: "Distancia ao corazón" },
+      auraColor: "Cor da aura",
+      outlineColor: "Cor do contorno",
+      colorModes: { smoke: "Como o fume", solid: "Sólida", gradient: "Degradado" },
+      fogTexture: "Textura da néboa",
+      fogTextures: { soft: "Suave", clouds: "Nubes", grain: "Gran fino", wisps: "Febras", custom: "Propia" },
+      veinTexture: "Textura das veas",
+      veinTextures: { caustic: "Cáusticas", threads: "Fíos", rings: "Aneis", plasma: "Plasma", custom: "Propia" },
+      veinBlend: "Fusión das veas",
+      auraBlend: "Fusión da aura",
+      outlineBlend: "Fusión do contorno",
+      blendModes: { screen: "Pantalla", add: "Suma", lighten: "Aclarar", overlay: "Superpoñer", difference: "Diferenza", exclusion: "Exclusión" },
+      texture: { upload: "Subir unha textura", change: "Cambiar", remove: "Quitar", note: "A imaxe queda neste navegador." },
+      groups: { presets: "Preaxustes", smoke: "Fume", fog: "Néboa", veins: "Veas", aura: "Aura", outline: "Contorno", motion: "Movemento", body: "Corpo" },
       ranges: {
         keep: "Corpo visible",
         reach: "Alcance do fume",

@@ -197,27 +197,19 @@
 }
 .m-lead { font-size: clamp(1rem, 1.3vw, 1.15rem); line-height: 1.6; color: var(--sc-ink-soft); }
 
-.m-cue { display: grid; justify-items: center; gap: 0.35rem; animation: m-rise 900ms var(--cl-ease-presence) both; }
-
-/* The phase's progress: a thin line above the word, filling outward from its
-   centre with each phase (meditate.tsx sets the scale every frame). */
-.m-line {
-  position: relative;
-  width: clamp(5.5rem, 14vw, 9rem);
-  height: 2px;
-  margin-bottom: 0.9rem;
-  border-radius: 2px;
-  background: rgb(242 245 239 / 0.1);
-}
-.m-line__fill {
+/* During the session the cue sits at the top of the screen, the seconds above
+   the word, out of the stage's flow so the light never moves when it appears
+   (D-199). The guide keeps its height below, so nothing shifts either. */
+.m-cue {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(90deg, rgb(var(--m-a) / 0.4), rgb(var(--m-b)) 50%, rgb(var(--m-a) / 0.4));
-  box-shadow: 0 0 10px rgb(var(--m-b) / 0.75);
-  transform: scaleX(0);
-  transform-origin: center;
+  top: clamp(0.25rem, 3vh, 2rem);
+  inset-inline: var(--sc-gutter);
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  animation: m-rise 900ms var(--cl-ease-presence) both;
 }
+
 .m-word {
   font-family: var(--sc-font-display);
   font-weight: 400;
@@ -235,7 +227,7 @@
   min-height: 1.6em;
 }
 .m-count > span { display: inline-block; animation: m-tick 600ms var(--cl-ease-presence) both; }
-.m-cycles { margin-top: 0.35rem; }
+.m-cycles { margin-top: 0.2rem; }
 
 @keyframes m-word {
   from { opacity: 0; transform: translateY(0.4em) scale(0.98); filter: blur(6px); }
@@ -327,6 +319,8 @@
     to { opacity: 1; transform: none; }
   }
   .meditate[data-panel] .m-stage { transform: translateY(-18dvh); }
+  /* The stage rises for the sheet; the words stay where they were, under the bar. */
+  .meditate[data-panel]:not([data-mirror]) .m-cue { top: calc(18dvh + 0.25rem); }
   .meditate[data-panel] .m-dock { opacity: 0; pointer-events: none; }
 }
 .m-stage, .m-dock { transition: transform 600ms var(--cl-ease-presence), opacity 400ms var(--cl-ease-presence); }

@@ -270,11 +270,46 @@ export interface BodySettings {
   gradient: BodyGradient;
   /** How fast the colours flow through the gradient; 0 holds them. */
   flow: number;
+  /**
+   * The aura's own colours (D-196): none follows the smoke's; one is a solid
+   * colour; two to four a gradient from the body outwards.
+   */
+  auraColors: string[];
+  /** The outline's own colours, as the aura's; a gradient runs from head to feet. */
+  outlineColors: string[];
+  /** The fog's texture. */
+  fogTexture: FogTexture;
+  /** The veins' texture. */
+  veinTexture: VeinTexture;
+  /** How the veins, the aura and the outline each lay their light over what is under them (D-197). */
+  veinBlend: BlendMode;
+  auraBlend: BlendMode;
+  outlineBlend: BlendMode;
 }
 
 export const BODY_GRADIENTS = ["density", "height", "heart"] as const;
 export type BodyGradient = (typeof BODY_GRADIENTS)[number];
 export const MAX_BODY_COLORS = 4;
+/**
+ * The fog's textures (D-196): soft (as before), billowing clouds, a fine grain,
+ * rising wisps; and the facilitator's own picture (D-198), kept in their
+ * browser only: where there is none, it draws as soft.
+ */
+export const FOG_TEXTURES = ["soft", "clouds", "grain", "wisps", "custom"] as const;
+export type FogTexture = (typeof FOG_TEXTURES)[number];
+/**
+ * The veins' textures (D-196): caustics (as before), fine threads, rings like
+ * contour lines, plasma; and the facilitator's own picture (D-198), as the fog's.
+ */
+export const VEIN_TEXTURES = ["caustic", "threads", "rings", "plasma", "custom"] as const;
+export type VeinTexture = (typeof VEIN_TEXTURES)[number];
+/**
+ * Blending modes (D-197), as in an image editor: screen (as before), add,
+ * lighten, overlay (tints what is under it, so it shows over the smoke only),
+ * difference and exclusion.
+ */
+export const BLEND_MODES = ["screen", "add", "lighten", "overlay", "difference", "exclusion"] as const;
+export type BlendMode = (typeof BLEND_MODES)[number];
 
 export const BODY_DEFAULTS: BodySettings = {
   keep: 0.03,
@@ -294,6 +329,13 @@ export const BODY_DEFAULTS: BodySettings = {
   flow: 0,
   colors: ["#8251ff"],
   gradient: "density",
+  auraColors: [],
+  outlineColors: [],
+  fogTexture: "soft",
+  veinTexture: "caustic",
+  veinBlend: "screen",
+  auraBlend: "screen",
+  outlineBlend: "screen",
 };
 
 export const BODY_RANGES = {
@@ -316,9 +358,26 @@ export const BODY_RANGES = {
 export type BodyRangeKey = keyof typeof BODY_RANGES;
 export const BODY_RANGE_KEYS = Object.keys(BODY_RANGES) as BodyRangeKey[];
 
+/** Which dial sits in which block of the Cuerpo tab (D-198); the test checks each is there once. */
+export const BODY_DIAL_GROUPS = {
+  smoke: ["density", "reach", "flow"],
+  fog: ["fog"],
+  veins: ["veins", "detail"],
+  aura: ["aura"],
+  outline: ["outline"],
+  motion: ["speed", "trail", "swirl", "motion", "breath"],
+  body: ["keep", "depth"],
+} as const satisfies Record<string, readonly BodyRangeKey[]>;
+
 const BODY_PARAMS = { keep: "bk", reach: "br", density: "bd", fog: "bn", veins: "bv", detail: "bx", depth: "bp", speed: "bs", aura: "ba", outline: "bo", trail: "bt", swirl: "bw", motion: "bm", breath: "bb", flow: "bf" } as const satisfies Record<BodyRangeKey, string>;
 const BODY_COLOR_PARAM = "bc";
 const BODY_GRADIENT_PARAM = "bg";
+const AURA_COLOR_PARAM = "bac";
+const OUTLINE_COLOR_PARAM = "boc";
+const FOG_TEXTURE_PARAM = "bnt";
+const VEIN_TEXTURE_PARAM = "bvt";
+const BLEND_PARAMS = { veinBlend: "bvb", auraBlend: "bab", outlineBlend: "bob" } as const;
+const BLEND_KEYS = Object.keys(BLEND_PARAMS) as (keyof typeof BLEND_PARAMS)[];
 const BODY_HEX = /^#[0-9a-f]{6}$/;
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
@@ -330,27 +389,89 @@ export function bodyToSearch(body: BodySettings, q: URLSearchParams) {
   const colors = body.colors.map((c) => c.slice(1)).join("-");
   if (colors !== BODY_DEFAULTS.colors.map((c) => c.slice(1)).join("-")) q.set(BODY_COLOR_PARAM, colors);
   if (body.gradient !== BODY_DEFAULTS.gradient) q.set(BODY_GRADIENT_PARAM, body.gradient);
+  if (body.auraColors.length) q.set(AURA_COLOR_PARAM, body.auraColors.map((c) => c.slice(1)).join("-"));
+  if (body.outlineColors.length) q.set(OUTLINE_COLOR_PARAM, body.outlineColors.map((c) => c.slice(1)).join("-"));
+  if (body.fogTexture !== BODY_DEFAULTS.fogTexture) q.set(FOG_TEXTURE_PARAM, body.fogTexture);
+  if (body.veinTexture !== BODY_DEFAULTS.veinTexture) q.set(VEIN_TEXTURE_PARAM, body.veinTexture);
+  for (const key of BLEND_KEYS) if (body[key] !== BODY_DEFAULTS[key]) q.set(BLEND_PARAMS[key], body[key]);
+}
+
+/** "8251ff-ff6ad5": up to four colours; anything that is not one is left out. */
+function colorsFrom(raw: string | null): string[] {
+  return (raw ?? "")
+    .split("-")
+    .map((c) => `#${c}`.toLowerCase())
+    .filter((c) => BODY_HEX.test(c))
+    .slice(0, MAX_BODY_COLORS);
 }
 
 /** Reads what `bodyToSearch` wrote; anything missing or out of range is the default. */
 export function parseBody(q: URLSearchParams): BodySettings {
-  const body = { ...BODY_DEFAULTS, colors: [...BODY_DEFAULTS.colors] };
+  const body: BodySettings = { ...BODY_DEFAULTS, colors: [...BODY_DEFAULTS.colors], auraColors: [], outlineColors: [] };
   for (const key of BODY_RANGE_KEYS) {
     const raw = q.get(BODY_PARAMS[key]);
     const v = raw === null ? NaN : Number(raw);
     if (Number.isFinite(v)) body[key] = round3(Math.min(BODY_RANGES[key].max, Math.max(BODY_RANGES[key].min, v)));
   }
   // One colour ("bc=8251ff", as links made before gradients) or up to four joined by "-".
-  const colors = (q.get(BODY_COLOR_PARAM) ?? "")
-    .split("-")
-    .map((c) => `#${c}`.toLowerCase())
-    .filter((c) => BODY_HEX.test(c))
-    .slice(0, MAX_BODY_COLORS);
+  const colors = colorsFrom(q.get(BODY_COLOR_PARAM));
   if (colors.length) body.colors = colors;
   const gradient = q.get(BODY_GRADIENT_PARAM);
   if ((BODY_GRADIENTS as readonly string[]).includes(gradient ?? "")) body.gradient = gradient as BodyGradient;
+  body.auraColors = colorsFrom(q.get(AURA_COLOR_PARAM));
+  body.outlineColors = colorsFrom(q.get(OUTLINE_COLOR_PARAM));
+  const fog = q.get(FOG_TEXTURE_PARAM);
+  if ((FOG_TEXTURES as readonly string[]).includes(fog ?? "")) body.fogTexture = fog as FogTexture;
+  const vein = q.get(VEIN_TEXTURE_PARAM);
+  if ((VEIN_TEXTURES as readonly string[]).includes(vein ?? "")) body.veinTexture = vein as VeinTexture;
+  for (const key of BLEND_KEYS) {
+    const mode = q.get(BLEND_PARAMS[key]);
+    if ((BLEND_MODES as readonly string[]).includes(mode ?? "")) body[key] = mode as BlendMode;
+  }
   return body;
 }
+
+/**
+ * Body presets (D-198): looks for the body of light, offered in the panel's
+ * Cuerpo tab as the Avanzado tab offers its looks. Each is the address of a
+ * setup the founder saved; choosing one sets the body only, and with `light`
+ * also the light's colours (palette and custom colours) it was made with.
+ * The rest of the session (breathing, music, guidance) is left as it is.
+ */
+export interface BodyPreset {
+  name: string;
+  search: string;
+  light?: boolean;
+}
+// The founder's saved setups of 2026-12-20, cut to their body settings (and
+// Warm Pulse's light colours), so the rest of a session is never touched.
+export const BODY_PRESETS: readonly BodyPreset[] = [
+  {
+    name: "Cosmic",
+    search: "?bk=0&br=0.8&bd=1.55&bn=0.7&bv=0.1&bx=0.85&bp=0.6&bs=0.1&ba=0.15&bo=0&bt=1&bw=0&bm=0.85&bb=1.3&bf=0.7&bc=8251ff-1c4a5e-0c1740",
+  },
+  {
+    name: "Spirit",
+    search:
+      "?bk=0&br=0.45&bd=1.55&bn=1.85&bv=0.1&bx=0.75&bp=0.3&bs=0.1&ba=0&bo=0.15&bt=0.75&bw=0.3&bm=0.85&bb=1.5&bf=0.8&bc=051957-ccd6ff&bg=heart&bac=482268&bnt=grain&bvt=threads",
+  },
+  {
+    name: "Field",
+    search:
+      "?bk=0&br=1&bd=2&bn=0&bv=0.95&bx=0&bp=0.95&bs=0.1&ba=2&bo=0.35&bt=0.75&bw=0.3&bm=0.5&bb=1.25&bf=0.8&bc=584b8b-483371&bg=heart&bac=7503d3&boc=054ca8&bvb=difference&bab=overlay&bob=add",
+  },
+  {
+    name: "Heart Pulse",
+    search:
+      "?bk=0&br=0.9&bd=1.3&bn=1.7&bv=0.05&bx=0.85&bp=0.65&bs=0.05&ba=0.2&bo=0&bt=1&bw=0&bm=0.95&bb=1.4&bf=1&bc=000000-636b83-000000&bg=heart&bac=000000-5a328b-2b0a80&bnt=grain",
+  },
+  {
+    name: "Warm Pulse",
+    search:
+      "?bk=0&br=0.9&bd=1.3&bn=1.7&bv=0.05&bx=0.85&bp=0.65&bs=0.05&ba=0.2&bo=0&bt=1&bw=0&bm=0.95&bb=1.4&bf=1&bc=000000-493240-000000&bg=heart&bac=000000-5a328b-2b0a80&bnt=grain&pal=custom&cl=f9ba71&ca=ff8c60&cb=c454a0",
+    light: true,
+  },
+];
 
 /* ------------------------------------------------------------ the head */
 

@@ -188,6 +188,23 @@ uniform vec3 uStops[4];
 uniform float uStopCount;
 uniform float uGradient;
 uniform float uColorShift;
+// The aura's and the outline's own colours (D-196): a count of 0 follows the smoke's.
+uniform vec3 uAuraStops[4];
+uniform float uAuraCount;
+uniform vec3 uLineStops[4];
+uniform float uLineCount;
+// The textures (D-196). Fog: 0 soft, 1 clouds, 2 fine grain, 3 wisps. Veins: 0 caustics, 1 threads, 2 rings, 3 plasma.
+// 4 is the facilitator's own picture (D-198), tiling; without one loaded (its flag 0) the first texture instead.
+uniform float uFogTexture;
+uniform float uVeinTexture;
+uniform sampler2D uFogPicture;
+uniform sampler2D uVeinPicture;
+uniform float uFogPictureOn;
+uniform float uVeinPictureOn;
+// Blending modes (D-197): 0 screen, 1 add, 2 lighten, 3 overlay, 4 difference, 5 exclusion.
+uniform float uVeinBlend;
+uniform float uAuraBlend;
+uniform float uLineBlend;
 ${NOISE_GLSL}
 
 float fbm3(vec2 p) {
@@ -227,9 +244,58 @@ float march(vec3 start, vec3 into, float t) {
     vec3 p = start + into * (float(i) * 0.4) + vec3(0.0, t * 0.12, t * 0.15);
     float a = 0.05 * t + p.z / 6.0;
     p.xy = mat2(cos(a), -sin(a), sin(a), cos(a)) * p.xy;
-    glow += 1.0 / (abs(0.9 - turbulence(p, t)) * sharp + 0.06);
+    float turb = turbulence(p, t);
+    // Each texture scaled so that on average it is about as bright as the caustics.
+    if (uVeinTexture < 0.5 || uVeinTexture > 3.5) {
+      // Caustics: bright where the volume passes close to one fold.
+      glow += 1.0 / (abs(0.9 - turb) * sharp + 0.06);
+    } else if (uVeinTexture < 1.5) {
+      // Threads: the same folds, drawn finer and crisper.
+      glow += 1.5 / (abs(0.9 - turb) * sharp * 3.0 + 0.025);
+    } else {
+      // Rings: many folds at once, like contour lines.
+      glow += 2.2 / (abs(sin(turb * 6.0)) * sharp * 1.4 + 0.07);
+    }
   }
   return glow * 0.017;
+}
+
+float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+
+// The facilitator's picture as veins (D-198): the picture itself, drifting slowly, so its
+// pattern reads as it is; a second, larger copy drifting the other way brightens and dims
+// it in passing, like light through water. Detail sets how small it tiles.
+float pictureVeins(vec2 at, float t) {
+  float scale = mix(0.35, 0.9, uDetail);
+  float a = luma(texture2D(uVeinPicture, at * scale + vec2(0.0, t * 0.02)).rgb);
+  vec2 turned = mat2(0.8, -0.6, 0.6, 0.8) * at;
+  float b = luma(texture2D(uVeinPicture, turned * scale * 0.45 + vec2(t * 0.012, -t * 0.009)).rgb);
+  return 0.75 * a * (0.55 + 0.9 * b);
+}
+
+// Plasma (D-198): bold lobes where the volume is most turbulent, dark between them, no lines.
+// One sample, not a march: summed through the depth, the lobes blurred into an even glow.
+float plasma(vec3 start, float t) {
+  vec3 p = start + vec3(0.0, t * 0.12, t * 0.15 + 1.5);
+  float a = 0.05 * t;
+  p.xy = mat2(cos(a), -sin(a), sin(a), cos(a)) * p.xy;
+  float lobe = smoothstep(0.9, 1.9, turbulence(p, t));
+  return 0.8 * lobe * lobe;
+}
+
+// The fog's grain: around 1 on average, so each texture is about as bright.
+float fogGrain(vec2 p, float t) {
+  if (uFogTexture > 3.5 && uFogPictureOn > 0.5) return 0.25 + 1.5 * luma(texture2D(uFogPicture, p * 0.8 + vec2(t * 0.01, t * 0.06)).rgb);
+  if (uFogTexture < 0.5 || uFogTexture > 3.5) return 0.55 + 0.9 * fbm(p * 4.5 + vec2(t * 0.03, t * 0.25));
+  if (uFogTexture < 1.5) {
+    // Clouds: broad billows with clear gaps between them.
+    float n = fbm(p * 2.0 + vec2(t * 0.02, t * 0.12));
+    return 0.2 + 1.7 * smoothstep(0.35, 0.72, n);
+  }
+  if (uFogTexture < 2.5) return 0.45 + 1.1 * fbm(p * 12.0 + vec2(t * 0.08, t * 0.5));
+  // Wisps: drawn out upwards, like smoke rising from incense.
+  float w = fbm(vec2(p.x * 9.0, p.y * 1.3) + vec2(t * 0.05, t * 0.35));
+  return 0.25 + 2.6 * w * w;
 }
 
 float grainScale() { return mix(2.6, 5.0, uDetail); }
@@ -250,16 +316,34 @@ vec3 aroundHead(vec2 q) {
   return shift * vec3(uHeadRadius, uHeadRadius.y) * w;
 }
 
-// The body's colours: one to four stops, eased from one to the next along x (0..1).
-vec3 ramp(float x) {
-  float y = clamp(x, 0.0, 1.0) * (uStopCount - 1.0);
-  vec3 c = uStops[0];
-  for (int i = 1; i < 4; i++) {
-    float at = float(i);
-    if (at < uStopCount) c = mix(c, uStops[i], smoothstep(at - 1.0, at, y));
-  }
+// One to four colours, eased from one to the next along x (0..1).
+vec3 rampOf(vec3 c0, vec3 c1, vec3 c2, vec3 c3, float count, float x) {
+  float y = clamp(x, 0.0, 1.0) * (count - 1.0);
+  vec3 c = c0;
+  if (count > 1.5) c = mix(c, c1, smoothstep(0.0, 1.0, y));
+  if (count > 2.5) c = mix(c, c2, smoothstep(1.0, 2.0, y));
+  if (count > 3.5) c = mix(c, c3, smoothstep(2.0, 3.0, y));
   return c;
 }
+vec3 ramp(float x) { return rampOf(uStops[0], uStops[1], uStops[2], uStops[3], uStopCount, x); }
+vec3 auraRamp(float x) { return rampOf(uAuraStops[0], uAuraStops[1], uAuraStops[2], uAuraStops[3], uAuraCount, x); }
+vec3 lineRamp(float x) { return rampOf(uLineStops[0], uLineStops[1], uLineStops[2], uLineStops[3], uLineCount, x); }
+// One layer of light over what is under it, as an image editor blends layers.
+vec3 blendOver(vec3 under, vec3 layer, float mode) {
+  if (mode < 0.5) return 1.0 - (1.0 - under) * (1.0 - layer);
+  if (mode < 1.5) return min(under + layer, vec3(1.0));
+  if (mode < 2.5) return max(under, layer);
+  if (mode < 3.5) {
+    vec3 dark = 2.0 * under * layer;
+    vec3 bright = 1.0 - 2.0 * (1.0 - under) * (1.0 - layer);
+    return mix(dark, bright, step(0.5, under));
+  }
+  if (mode < 4.5) return abs(under - layer);
+  return under + layer - 2.0 * under * layer;
+}
+
+// Through a gradient and back, moved along by the colours' flow.
+float flowing(float x) { return 1.0 - abs(fract((x + uColorShift) * 0.5) * 2.0 - 1.0); }
 
 // The body's depth, guessed from its outline: deepest in the middle, as if inflated.
 float depthAt(vec2 s) {
@@ -319,34 +403,71 @@ void main() {
     volume *= 1.0 + relief * 0.6 * uDepth;
 
     float smoke = 0.0;
+    float fogPart = 0.0;
+    float veinPart = 0.0;
     if (carried > 0.004 || here > 0.004) {
       vec3 wrap = aroundHead(q);
       vec2 at = q - pushed + wrap.xy;
       // Fog: the kept smoke, fuzzy, its fine grain rising (and curving round the head).
-      float fuzz = 0.55 + 0.9 * fbm((q + wrap.xy) * 4.5 + vec2(t * 0.03, t * 0.25));
+      float fuzz = fogGrain(q + wrap.xy, t);
       float fog = carried * fuzz * 0.32 * uFog;
       // Veins: the luminous folds, mostly on the body itself.
-      float w = march(vec3(at, wrap.z) * grainScale(), vec3(0.0, 0.0, 1.0), uSmokeTime);
+      float w = uVeinTexture > 3.5 && uVeinPictureOn > 0.5
+        ? pictureVeins(at, uSmokeTime)
+        : uVeinTexture > 2.5 && uVeinTexture < 3.5
+          ? plasma(vec3(at, wrap.z) * grainScale(), uSmokeTime)
+          : march(vec3(at, wrap.z) * grainScale(), vec3(0.0, 0.0, 1.0), uSmokeTime);
       float veins = max(here, carried * 0.5) * 1.3 * w * w * (1.0 + 0.8 * heat) * uVeins;
       smoke = (fog + veins) * volume;
+      fogPart = fog * volume;
+      veinPart = veins * volume;
     }
 
     float lift = mix(0.75, 1.2, uLevel);
     float sm = 1.0 - exp(-smoke * uDensity * lift * 1.6);
     // Where in the colours this point sits: by how thick the smoke is, by height, or by distance from the heart; flowing if asked.
     float x = uGradient < 0.5 ? clamp(sm * 1.1 + aura * 0.15, 0.0, 1.0) : uGradient < 1.5 ? 1.0 - s.y : clamp(fromHeart / 0.6, 0.0, 1.0);
-    x = 1.0 - abs(fract((x + uColorShift) * 0.5) * 2.0 - 1.0);
-    vec3 mid = ramp(x);
+    vec3 mid = ramp(flowing(x));
     vec3 deep = mid * 0.6;
     vec3 light = mid + (1.0 - mid) * 0.5;
 
-    vec3 glow = light * aura * 0.32 * uAura + mid * rim * 0.45 * uAura + mix(vec3(1.0), light, 0.3) * edge * 0.55 * uOutline;
-    glow += light * max(relief, 0.0) * 0.12 * uDepth * here;
-    glow = 1.0 - exp(-glow * lift * 1.6);
+    // The aura: the smoke's colours, or its own, from the body outwards.
+    vec3 auraMid = mid;
+    vec3 auraLight = light;
+    if (uAuraCount > 0.5) {
+      auraMid = auraRamp(flowing(1.0 - smoothstep(0.0, 0.6, fb.b)));
+      auraLight = auraMid + (1.0 - auraMid) * 0.35;
+    }
+    // The outline: nearly white with the smoke's tint, or its own colours, from head to feet.
+    vec3 line = mix(vec3(1.0), light, 0.3);
+    if (uLineCount > 0.5) {
+      vec3 c = lineRamp(flowing(s.y));
+      line = c + (1.0 - c) * 0.25;
+    }
+    // Each layer's light, toned so that bright never clips: the aura, the outline, the face's relief.
+    float k = lift * 1.6;
+    vec3 auraGlow = 1.0 - exp(-(auraLight * aura * 0.32 + auraMid * rim * 0.45) * uAura * k);
+    vec3 lineGlow = 1.0 - exp(-line * edge * 0.55 * uOutline * k);
+    vec3 reliefGlow = 1.0 - exp(-light * max(relief, 0.0) * 0.12 * uDepth * here * k);
     // The smoke saturates to its own colour, never to white: deep where thin, the colour itself, paler where thickest or hot.
+    float hot = heat * 0.3;
     vec3 haze = mix(deep, mid, smoothstep(0.2, 0.75, sm));
-    haze = mix(haze, light, clamp(smoothstep(0.7, 1.0, sm) * 0.4 + heat * 0.3, 0.0, 1.0)) * sm;
-    energy = (1.0 - (1.0 - glow) * (1.0 - haze)) * d;
+    haze = mix(haze, light, clamp(smoothstep(0.7, 1.0, sm) * 0.4 + hot, 0.0, 1.0)) * sm;
+    // Bottom to top: fog, veins, the relief, the aura, the outline. All on screen, this is the
+    // picture as it was before blending modes (screening toned layers equals toning their sum).
+    vec3 layers = haze;
+    if (uVeinBlend > 0.5) {
+      // The veins on their own layer, over the fog alone.
+      float smF = 1.0 - exp(-fogPart * uDensity * k);
+      float smV = 1.0 - exp(-veinPart * uDensity * k);
+      vec3 fogHaze = mix(deep, mid, smoothstep(0.2, 0.75, smF)) * smF;
+      vec3 veinHaze = mix(mix(deep, mid, smoothstep(0.2, 0.75, smV)), light, clamp(smoothstep(0.7, 1.0, smV) * 0.4 + hot, 0.0, 1.0)) * smV;
+      layers = blendOver(fogHaze, veinHaze, uVeinBlend);
+    }
+    layers = blendOver(layers, reliefGlow, 0.0);
+    layers = blendOver(layers, auraGlow, uAuraBlend);
+    layers = blendOver(layers, lineGlow, uLineBlend);
+    energy = layers * d;
   }
 
   // The room cools and goes; a trace of the body stays.

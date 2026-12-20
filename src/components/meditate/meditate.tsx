@@ -155,7 +155,6 @@ export function Meditate({
   const orbRef = useRef<HTMLSpanElement>(null);
   const haloRef = useRef<HTMLSpanElement>(null);
   const ambientRef = useRef<HTMLDivElement>(null);
-  const lineRef = useRef<HTMLSpanElement>(null);
   const breathRef = useRef<HTMLDivElement>(null);
   // A stable box the loop and the light's shader share; not React state, it changes every frame.
   const [level] = useState(() => ({ current: 0.3 }));
@@ -309,7 +308,6 @@ export function Meditate({
       const c = clockRef.current;
 
       let target = shown;
-      let progress = 0;
       let next: Display | null = null;
 
       if (st === "idle") {
@@ -324,7 +322,6 @@ export function Meditate({
         if (st !== "paused") c.elapsed += dt;
         if (c.elapsed < c.countIn) {
           target = 0;
-          progress = c.elapsed / c.countIn;
           next = { phase: "ready", remaining: Math.ceil(c.countIn - c.elapsed), cycle: 0, elapsed: 0 };
           c.phaseKey = "ready";
         } else {
@@ -336,7 +333,6 @@ export function Meditate({
           }
           const at = phaseAt(s.pattern, c.elapsed - c.origin);
           target = breathLevel(at);
-          progress = at.progress;
           const breathing = c.elapsed - c.countIn;
           next = { phase: at.phase, remaining: Math.ceil(at.remaining), cycle: at.cycle, elapsed: Math.floor(breathing) };
           const key = `${at.cycle}:${at.phase}`;
@@ -387,7 +383,6 @@ export function Meditate({
         halo.style.opacity = String(0.72 + 0.28 * shown);
       }
       if (ambientRef.current) ambientRef.current.style.opacity = String(0.7 + 0.3 * shown);
-      if (lineRef.current) lineRef.current.style.transform = `scaleX(${progress})`;
       // The waves follow the light: in with the breath, out with it.
       ocean.current?.follow(shown, s.volume);
 
@@ -733,19 +728,14 @@ export function Meditate({
           ) : (
             <div className="m-cue">
               <h1 className="cl-sr">{copy.title}</h1>
-              {settings.ring ? (
-                <span className="m-line" aria-hidden>
-                  <span ref={lineRef} className="m-line__fill" />
-                </span>
+              {settings.countdown ? (
+                <p className="m-count" aria-hidden>
+                  <span key={`${display.cycle}:${display.phase}:${display.remaining}`}>{display.remaining}</span>
+                </p>
               ) : null}
               {settings.guidance ? (
                 <p className="m-word" aria-live="polite">
                   <span key={`${display.cycle}:${display.phase}`}>{word}</span>
-                </p>
-              ) : null}
-              {settings.countdown ? (
-                <p className="m-count" aria-hidden>
-                  <span key={`${display.cycle}:${display.phase}:${display.remaining}`}>{display.remaining}</span>
                 </p>
               ) : null}
               {settings.cycles && display.phase !== "ready" ? (

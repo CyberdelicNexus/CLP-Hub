@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Bookmark, Check, Link2, Music2, Plus, RotateCcw, Save, Trash2, Upload, X } from "lucide-react";
 import { fill, type MeditateCopy } from "@/content/meditate";
 import {
@@ -34,8 +34,24 @@ import {
 } from "@/domain/breathing";
 import type { PublicLocale } from "@/domain/locale";
 import type { MirrorCopy } from "@/content/mirror";
-import { BODY_DEFAULTS, BODY_GRADIENTS, BODY_RANGE_KEYS, BODY_RANGES, MAX_BODY_COLORS, type BodyGradient, type BodyRangeKey } from "@/domain/mirror";
+import {
+  BLEND_MODES,
+  BODY_DEFAULTS,
+  BODY_GRADIENTS,
+  BODY_PRESETS,
+  bodyToSearch,
+  parseBody,
+  BODY_DIAL_GROUPS,
+  BODY_RANGES,
+  FOG_TEXTURES,
+  MAX_BODY_COLORS,
+  VEIN_TEXTURES,
+  type BodyGradient,
+  type BodyPreset,
+  type BodyRangeKey,
+} from "@/domain/mirror";
 import { localStore } from "./local-store";
+import { textureFromFile, textureStores, type TextureSlot } from "./mirror/textures";
 import { colorsOf, paletteFor } from "./palettes";
 
 /**
@@ -90,7 +106,7 @@ const savedStore = localStore<SavedSettings[]>("numadelic.meditate.saved", [], (
 const sameSettings = (search: string, current: string) => toSearch(parseSettings(new URLSearchParams(search))) === current;
 
 const SIMPLE_TOGGLES: readonly ToggleKey[] = ["guidance", "voice"];
-const ADVANCED_TOGGLES: readonly ToggleKey[] = ["countdown", "ring", "cycles", "countIn"];
+const ADVANCED_TOGGLES: readonly ToggleKey[] = ["countdown", "cycles", "countIn"];
 const SHAPE_RANGES: readonly RangeKey[] = ["organic", "edge", "texture", "drift", "softness", "core", "fringe"];
 const PERCENT: readonly RangeKey[] = ["volume", "musicVolume", "organic", "edge", "texture"];
 
@@ -507,53 +523,12 @@ function BodySection({
   const shown = (k: BodyRangeKey) =>
     k === "keep" || k === "reach" || k === "detail" || k === "trail" || k === "flow" ? `${Math.round(b[k] * 100)}%` : `${format.format(b[k])}×`;
   const colors = b.colors;
-  const setColor = (i: number, value: string) => change({ colors: colors.map((c, j) => (j === i ? value.toLowerCase() : c)) });
-  // A new stop starts from a colour not yet in the gradient.
-  const addColor = () => change({ colors: [...colors, BODY_SUGGESTIONS.find((c) => !colors.includes(c)) ?? colors[colors.length - 1]] });
-  const removeColor = (i: number) => change({ colors: colors.filter((_, j) => j !== i) });
-  // The flow only means something with two colours or more.
-  const ranges = BODY_RANGE_KEYS.filter((k) => k !== "flow" || colors.length > 1);
-  return (
-    <section className="m-panel__section" aria-labelledby="m-s-body">
-      <h3 id="m-s-body" className="cl-eyebrow">
-        {copy.title}
-      </h3>
-      <div className="m-body-colors" role="group" aria-label={copy.color}>
-        <span className="m-body-colors__label">{copy.color}</span>
-        <div className="m-body-colors__stops">
-          {colors.map((c, i) => (
-            <span key={i} className="m-body-stop">
-              <label className="m-color">
-                <input type="color" value={c} aria-label={`${copy.color} ${i + 1}`} onChange={(e) => setColor(i, e.target.value)} />
-              </label>
-              {colors.length > 1 && (
-                <button type="button" className="m-body-stop__remove" aria-label={`${copy.removeColor} (${i + 1})`} title={copy.removeColor} onClick={() => removeColor(i)}>
-                  <X size={11} aria-hidden />
-                </button>
-              )}
-            </span>
-          ))}
-          {colors.length < MAX_BODY_COLORS && (
-            <button type="button" className="m-body-add" aria-label={copy.addColor} title={copy.addColor} onClick={addColor}>
-              <Plus size={16} aria-hidden />
-            </button>
-          )}
-        </div>
-        <span className="m-body-colors__ramp" aria-hidden style={{ background: colors.length > 1 ? `linear-gradient(90deg, ${colors.join(", ")})` : colors[0] }} />
-      </div>
-      {colors.length > 1 && (
-        <label className="m-field m-field--select">
-          <span>{copy.gradient}</span>
-          <select value={b.gradient} onChange={(e) => change({ gradient: e.target.value as BodyGradient })}>
-            {BODY_GRADIENTS.map((g) => (
-              <option key={g} value={g}>
-                {copy.gradients[g]}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {ranges.map((k) => (
+  // The flow only means something with two colours or more, in any of the three.
+  const flowing = colors.length > 1 || b.auraColors.length > 1 || b.outlineColors.length > 1;
+  const dials = (keys: readonly BodyRangeKey[]) =>
+    keys
+      .filter((k) => k !== "flow" || flowing)
+      .map((k) => (
         <label key={k} className="m-field">
           <span>{copy.ranges[k]}</span>
           <input
@@ -566,7 +541,74 @@ function BodySection({
           />
           <output>{shown(k)}</output>
         </label>
-      ))}
+      ));
+  const current = bodyKey(b);
+  // A preset sets the body only, and the light's colours where it was made with them (D-198).
+  const apply = (preset: BodyPreset) => {
+    const from = parseSettings(new URLSearchParams(preset.search));
+    set(preset.light ? { body: from.body, palette: from.palette, colors: from.colors } : { body: from.body });
+  };
+  return (
+    <section className="m-panel__section" aria-labelledby="m-s-body">
+      <h3 id="m-s-body" className="cl-eyebrow">
+        {copy.title}
+      </h3>
+      {BODY_PRESETS.length > 0 && (
+        <BodyGroup title={copy.groups.presets}>
+          <div className="m-chips" role="group" aria-label={copy.groups.presets}>
+            {BODY_PRESETS.map((preset) => (
+              <button
+                key={preset.name}
+                type="button"
+                className="m-chip"
+                aria-pressed={current === bodyKey(parseBody(new URLSearchParams(preset.search)))}
+                onClick={() => apply(preset)}
+              >
+                {preset.name}
+              </button>
+            ))}
+          </div>
+        </BodyGroup>
+      )}
+      <BodyGroup title={copy.groups.smoke}>
+        <ColorStops label={copy.color} colors={colors} copy={copy} onChange={(next) => change({ colors: next })} />
+        {colors.length > 1 && (
+          <label className="m-field m-field--select">
+            <span>{copy.gradient}</span>
+            <select value={b.gradient} onChange={(e) => change({ gradient: e.target.value as BodyGradient })}>
+              {BODY_GRADIENTS.map((g) => (
+                <option key={g} value={g}>
+                  {copy.gradients[g]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {dials(BODY_DIAL_GROUPS.smoke)}
+      </BodyGroup>
+      <BodyGroup title={copy.groups.fog}>
+        <Choice label={copy.fogTexture} value={b.fogTexture} options={FOG_TEXTURES} names={copy.fogTextures} onChange={(fogTexture) => change({ fogTexture })} />
+        {b.fogTexture === "custom" && <OwnTexture slot="fog" copy={copy} />}
+        {dials(BODY_DIAL_GROUPS.fog)}
+      </BodyGroup>
+      <BodyGroup title={copy.groups.veins}>
+        <Choice label={copy.veinTexture} value={b.veinTexture} options={VEIN_TEXTURES} names={copy.veinTextures} onChange={(veinTexture) => change({ veinTexture })} />
+        {b.veinTexture === "custom" && <OwnTexture slot="vein" copy={copy} />}
+        <Choice label={copy.veinBlend} value={b.veinBlend} options={BLEND_MODES} names={copy.blendModes} onChange={(veinBlend) => change({ veinBlend })} />
+        {dials(BODY_DIAL_GROUPS.veins)}
+      </BodyGroup>
+      <BodyGroup title={copy.groups.aura}>
+        <OwnColors label={copy.auraColor} colors={b.auraColors} fallback={colors} copy={copy} onChange={(next) => change({ auraColors: next })} />
+        <Choice label={copy.auraBlend} value={b.auraBlend} options={BLEND_MODES} names={copy.blendModes} onChange={(auraBlend) => change({ auraBlend })} />
+        {dials(BODY_DIAL_GROUPS.aura)}
+      </BodyGroup>
+      <BodyGroup title={copy.groups.outline}>
+        <OwnColors label={copy.outlineColor} colors={b.outlineColors} fallback={colors} copy={copy} onChange={(next) => change({ outlineColors: next })} />
+        <Choice label={copy.outlineBlend} value={b.outlineBlend} options={BLEND_MODES} names={copy.blendModes} onChange={(outlineBlend) => change({ outlineBlend })} />
+        {dials(BODY_DIAL_GROUPS.outline)}
+      </BodyGroup>
+      <BodyGroup title={copy.groups.motion}>{dials(BODY_DIAL_GROUPS.motion)}</BodyGroup>
+      <BodyGroup title={copy.groups.body}>{dials(BODY_DIAL_GROUPS.body)}</BodyGroup>
       <button type="button" className="cl-ghost m-body-reset" onClick={() => set({ body: BODY_DEFAULTS })}>
         <RotateCcw size={16} aria-hidden />
         <span>{copy.reset}</span>
@@ -575,8 +617,182 @@ function BodySection({
   );
 }
 
+/** The body's settings as one string, to tell which preset is in use. */
+const bodyKey = (body: MeditateSettings["body"]) => {
+  const q = new URLSearchParams();
+  bodyToSearch(body, q);
+  return q.toString();
+};
+
+/** One block of the Cuerpo tab: what belongs together, under its name (D-198). */
+function BodyGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="m-body-group" role="group" aria-label={title}>
+      <h4 className="m-body-group__title">{title}</h4>
+      {children}
+    </div>
+  );
+}
+
+/** A select over a fixed list of choices, each with its name. */
+function Choice<T extends string>({
+  label,
+  value,
+  options,
+  names,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly T[];
+  names: Record<T, string>;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <label className="m-field m-field--select">
+      <span>{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value as T)}>
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {names[o]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** The facilitator's own texture (D-198): pick a picture, see it, change or remove it. It stays in this browser. */
+function OwnTexture({ slot, copy }: { slot: TextureSlot; copy: MirrorCopy["body"] }) {
+  const store = textureStores[slot];
+  const picture = useSyncExternalStore(store.subscribe, store.get, store.server);
+  const [busy, setBusy] = useState(false);
+  const choose = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      store.set(await textureFromFile(file));
+    } catch {
+      // A file the browser cannot read as a picture: nothing changes.
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="m-texture">
+      {picture && <span className="m-texture__preview" aria-hidden style={{ backgroundImage: `url(${picture})` }} />}
+      <label className="cl-ghost m-texture__pick" aria-busy={busy || undefined}>
+        <Upload size={15} aria-hidden />
+        <span>{picture ? copy.texture.change : copy.texture.upload}</span>
+        <input type="file" accept="image/*" onChange={(e) => void choose(e.target.files?.[0])} />
+      </label>
+      {picture && (
+        <button type="button" className="m-texture__remove" onClick={() => store.set("")}>
+          {copy.texture.remove}
+        </button>
+      )}
+      <p className="m-texture__note">{copy.texture.note}</p>
+    </div>
+  );
+}
+
 /** Colours offered when a stop is added: the body's purple, then a rose, a cyan and a gold. */
 const BODY_SUGGESTIONS = ["#8251ff", "#ff6ad5", "#4fd8ff", "#ffc65c"];
+
+/** One to four colours: a swatch each, add and remove, and the gradient they make. */
+function ColorStops({
+  label,
+  colors,
+  copy,
+  onChange,
+  quiet,
+}: {
+  label: string;
+  colors: readonly string[];
+  copy: MirrorCopy["body"];
+  onChange: (colors: string[]) => void;
+  /** Under its own select, which already names it: the label is left blank (screen readers still hear it). */
+  quiet?: boolean;
+}) {
+  const setColor = (i: number, value: string) => onChange(colors.map((c, j) => (j === i ? value.toLowerCase() : c)));
+  // A new stop starts from a colour not yet in the gradient.
+  const addColor = () => onChange([...colors, BODY_SUGGESTIONS.find((c) => !colors.includes(c)) ?? colors[colors.length - 1]]);
+  const removeColor = (i: number) => onChange(colors.filter((_, j) => j !== i));
+  return (
+    <div className="m-body-colors" role="group" aria-label={label}>
+      <span className="m-body-colors__label" aria-hidden={quiet || undefined}>
+        {quiet ? "" : label}
+      </span>
+      <div className="m-body-colors__stops">
+        {colors.map((c, i) => (
+          <span key={i} className="m-body-stop">
+            <label className="m-color">
+              <input type="color" value={c} aria-label={`${label} ${i + 1}`} onChange={(e) => setColor(i, e.target.value)} />
+            </label>
+            {colors.length > 1 && (
+              <button type="button" className="m-body-stop__remove" aria-label={`${copy.removeColor} (${i + 1})`} title={copy.removeColor} onClick={() => removeColor(i)}>
+                <X size={11} aria-hidden />
+              </button>
+            )}
+          </span>
+        ))}
+        {colors.length < MAX_BODY_COLORS && (
+          <button type="button" className="m-body-add" aria-label={copy.addColor} title={copy.addColor} onClick={addColor}>
+            <Plus size={16} aria-hidden />
+          </button>
+        )}
+      </div>
+      <span className="m-body-colors__ramp" aria-hidden style={{ background: colors.length > 1 ? `linear-gradient(90deg, ${colors.join(", ")})` : colors[0] }} />
+    </div>
+  );
+}
+
+type ColorMode = "smoke" | "solid" | "gradient";
+
+/**
+ * The aura's or the outline's colours (D-196): as the smoke's, one solid
+ * colour, or a gradient of their own. Starts from the smoke's colours.
+ */
+function OwnColors({
+  label,
+  colors,
+  fallback,
+  copy,
+  onChange,
+}: {
+  label: string;
+  colors: readonly string[];
+  fallback: readonly string[];
+  copy: MirrorCopy["body"];
+  onChange: (colors: string[]) => void;
+}) {
+  const mode: ColorMode = colors.length === 0 ? "smoke" : colors.length === 1 ? "solid" : "gradient";
+  const choose = (next: ColorMode) => {
+    const first = colors[0] ?? fallback[0];
+    if (next === "smoke") onChange([]);
+    else if (next === "solid") onChange([first]);
+    else if (colors.length > 1) onChange([...colors]);
+    else {
+      const from = colors.length ? [first] : fallback.slice(0, MAX_BODY_COLORS);
+      onChange(from.length > 1 ? from : [first, BODY_SUGGESTIONS.find((c) => c !== first) ?? "#ff6ad5"]);
+    }
+  };
+  return (
+    <>
+      <label className="m-field m-field--select">
+        <span>{label}</span>
+        <select value={mode} onChange={(e) => choose(e.target.value as ColorMode)}>
+          {(["smoke", "solid", "gradient"] as const).map((m) => (
+            <option key={m} value={m}>
+              {copy.colorModes[m]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {mode !== "smoke" && <ColorStops label={label} colors={colors} copy={copy} onChange={onChange} quiet />}
+    </>
+  );
+}
 
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
