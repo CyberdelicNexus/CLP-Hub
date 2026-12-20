@@ -7,8 +7,15 @@ import { MIRROR_COPY } from "@/content/mirror";
 import { PUBLIC_LOCALES } from "@/domain/locale";
 import {
   BODY_DEFAULTS,
+  BODY_RANGE_KEYS,
   BODY_RANGES,
   cameraOptions,
+  FACE_CHIN,
+  FACE_LEFT_EYE,
+  FACE_RIGHT_EYE,
+  FACE_TOP,
+  headPose,
+  headTurn,
   coverFit,
   dissolveFor,
   DISSOLVE_FROM,
@@ -28,8 +35,9 @@ import {
   type BodyPoint,
   type Journey,
 } from "@/domain/mirror";
+import { FLOW_FRAG, PICTURE_FRAG, SMOKE_FRAG } from "@/components/meditate/mirror/shaders";
 import { MIRROR_PATH, MIRROR_RETURN } from "@/domain/navigation";
-import { ENGINE_NOTE, MEDIAPIPE_WASM, POSE_MODEL, SEGMENTER_MODEL } from "@/components/meditate/mirror/camera";
+import { ENGINE_NOTE, FACE_MODEL, MEDIAPIPE_WASM, POSE_MODEL, SEGMENTER_MODEL } from "@/components/meditate/mirror/camera";
 import { DEFAULT_SETTINGS, parseSettings, toSearch } from "@/domain/breathing";
 import { GET as switchLanguage } from "@/app/(public)/clearlight/idioma/[locale]/route";
 
@@ -153,8 +161,9 @@ describe("the breathing mirror (D-177)", () => {
     }
   });
 
-  it("serves both models from this site, and the runtime is copied there before dev and build", () => {
+  it("serves the models from this site, and the runtime is copied there before dev and build", () => {
     expect(existsSync(join(process.cwd(), "public", POSE_MODEL))).toBe(true);
+    expect(existsSync(join(process.cwd(), "public", FACE_MODEL))).toBe(true);
     expect(existsSync(join(process.cwd(), "public", SEGMENTER_MODEL))).toBe(true);
     expect(MEDIAPIPE_WASM.startsWith("/")).toBe(true);
     const scripts = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")).scripts;
@@ -177,6 +186,12 @@ describe("the breathing mirror (D-177)", () => {
     expect(header("Content-Security-Policy")).toBe("connect-src 'self'");
     expect(header("Permissions-Policy")).toContain("camera=(self)");
     expect(header("Permissions-Policy")).toContain("microphone=()");
+  });
+
+  it("sends the mirror's first address on to its own (D-193)", async () => {
+    const rules = await nextConfig.redirects!();
+    expect(MIRROR_PATH).toBe("/meditate/mirror");
+    expect(rules).toContainEqual({ source: "/meditate/espejo", destination: MIRROR_PATH, permanent: false });
   });
 
   it("returns to the mirror after a language change", async () => {
@@ -204,7 +219,7 @@ describe("the breathing mirror (D-177)", () => {
 
   it("carries the body of light in the address, and keeps a plain address plain", () => {
     expect(toSearch(DEFAULT_SETTINGS)).toBe("");
-    const tuned = { ...DEFAULT_SETTINGS, body: { ...BODY_DEFAULTS, keep: 0.1, reach: 0.25, speed: 0.5, color: "#a050ff" } };
+    const tuned = { ...DEFAULT_SETTINGS, body: { ...BODY_DEFAULTS, keep: 0.1, reach: 0.25, speed: 0.5, colors: ["#a050ff"] } };
     const search = toSearch(tuned);
     expect(search).toContain("bk=0.1");
     expect(search).toContain("bc=a050ff");
@@ -213,7 +228,80 @@ describe("the breathing mirror (D-177)", () => {
     const odd = parseSettings(new URLSearchParams("br=7&bd=abc&bc=zzzzzz"));
     expect(odd.body.reach).toBe(BODY_RANGES.reach.max);
     expect(odd.body.density).toBe(BODY_DEFAULTS.density);
-    expect(odd.body.color).toBe(BODY_DEFAULTS.color);
+    expect(odd.body.colors).toEqual(BODY_DEFAULTS.colors);
+  });
+
+  it("carries a gradient of up to four colours, and still reads the one-colour links made before", () => {
+    const tuned = { ...DEFAULT_SETTINGS, body: { ...BODY_DEFAULTS, colors: ["#8251ff", "#ff6ad5", "#4fd8ff"], gradient: "heart" as const, flow: 0.5 } };
+    const search = toSearch(tuned);
+    expect(search).toContain("bc=8251ff-ff6ad5-4fd8ff");
+    expect(search).toContain("bg=heart");
+    expect(parseSettings(new URLSearchParams(search)).body).toEqual(tuned.body);
+    expect(parseSettings(new URLSearchParams("bc=a050ff")).body.colors).toEqual(["#a050ff"]);
+    // Bad stops are dropped, a fifth is let go, an unknown gradient is the default.
+    const odd = parseSettings(new URLSearchParams("bc=111111-zz-222222-333333-444444-555555&bg=sideways")).body;
+    expect(odd.colors).toEqual(["#111111", "#222222", "#333333", "#444444"]);
+    expect(odd.gradient).toBe(BODY_DEFAULTS.gradient);
+  });
+
+  it("carries the living smoke's dials too, each under its own name", () => {
+    const tuned = { ...DEFAULT_SETTINGS, body: { ...BODY_DEFAULTS, trail: 0.9, swirl: 1.5, motion: 0.25, breath: 2 } };
+    const search = toSearch(tuned);
+    expect(search).toContain("bt=0.9");
+    expect(parseSettings(new URLSearchParams(search)).body).toEqual(tuned.body);
+    // Every dial moved at once comes back whole, so no two share a name in the address.
+    const all = Object.fromEntries(BODY_RANGE_KEYS.map((k) => [k, BODY_RANGES[k].max]));
+    const everything = { ...DEFAULT_SETTINGS, body: { ...BODY_DEFAULTS, ...all } };
+    expect(parseSettings(new URLSearchParams(toSearch(everything))).body).toEqual(everything.body);
+  });
+
+  it("finds the head's place, size and turn from four face points", () => {
+    // A face square to the camera: eyes' corners 0.2 apart, forehead to chin 0.4 down.
+    const points = Array.from({ length: 300 }, () => ({ x: 0.5, y: 0.5, z: 0 }));
+    points[FACE_RIGHT_EYE] = { x: 0.4, y: 0.4, z: 0 };
+    points[FACE_LEFT_EYE] = { x: 0.6, y: 0.4, z: 0 };
+    points[FACE_TOP] = { x: 0.5, y: 0.3, z: 0 };
+    points[FACE_CHIN] = { x: 0.5, y: 0.7, z: 0 };
+    const pose = headPose(points, 1)!;
+    expect(pose.unit).toBeCloseTo(0.2);
+    expect([pose.x, pose.y]).toEqual([0.5, 0.5]);
+    // Facing the camera squarely: no turn, mirrored or not.
+    const round = (m: number[]) => m.map((v) => Math.round(v * 1000) / 1000 + 0);
+    expect(round(headTurn(pose, false))).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    expect(round(headTurn(pose, true))).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    // In a wide image the centre stays where it is.
+    const wide = headPose(points, 16 / 9)!;
+    expect(wide.x).toBeCloseTo(0.5);
+    expect(wide.unit).toBeCloseTo(0.2 * (16 / 9));
+    expect(headPose([], 1)).toBeNull();
+  });
+
+  it("turns with the head, the right way round in the mirror", () => {
+    // The head turned: its left eye's corner nearer the camera than its right.
+    const points = Array.from({ length: 300 }, () => ({ x: 0.5, y: 0.5, z: 0 }));
+    points[FACE_RIGHT_EYE] = { x: 0.42, y: 0.4, z: 0.04 };
+    points[FACE_LEFT_EYE] = { x: 0.58, y: 0.4, z: -0.04 };
+    points[FACE_TOP] = { x: 0.5, y: 0.3, z: 0 };
+    points[FACE_CHIN] = { x: 0.5, y: 0.7, z: 0 };
+    const pose = headPose(points, 1)!;
+    const apply = (m: number[], v: number[]) => [0, 1, 2].map((r) => m[r] * v[0] + m[3 + r] * v[1] + m[6 + r] * v[2]);
+    for (const mirrored of [false, true]) {
+      const turn = headTurn(pose, mirrored);
+      // A turn, nothing stretched: each column unit length, square to the others.
+      const col = (c: number) => turn.slice(c * 3, c * 3 + 3);
+      for (let a = 0; a < 3; a++)
+        for (let b = 0; b < 3; b++) expect(col(a).reduce((sum, v, k) => sum + v * col(b)[k], 0)).toBeCloseTo(a === b ? 1 : 0);
+    }
+    // Unmirrored, the head's across axis seen in the image comes back as plain across.
+    const across = pose.axes.slice(0, 3);
+    expect(apply(headTurn(pose, false), across).map((v) => Math.round(v * 1000) / 1000 + 0)).toEqual([1, 0, 0]);
+    // The mirror turns it the other way.
+    expect(Math.sign(headTurn(pose, true)[2])).toBe(-Math.sign(headTurn(pose, false)[2]));
+    expect(headTurn(pose, false)[2]).not.toBeCloseTo(0);
+  });
+
+  it("keeps the smoke's shaders to sines of smooth values, never hashed randoms (D-126)", () => {
+    for (const source of [FLOW_FRAG, SMOKE_FRAG, PICTURE_FRAG]) expect(source).not.toMatch(/fract\s*\(\s*sin/);
   });
 
   it("drops only MediaPipe's status notes, never a real error", () => {

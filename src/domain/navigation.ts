@@ -55,7 +55,7 @@ export const MEDITATE_PATH = "/meditate";
 export const MEDITATE_RETURN = "meditar";
 
 /** The breathing mirror (D-177), unlisted, and the language switch's `desde` value that returns to it. */
-export const MIRROR_PATH = "/meditate/espejo";
+export const MIRROR_PATH = "/meditate/mirror";
 export const MIRROR_RETURN = "espejo";
 
 export function sectionByPath(path: string): NavSection | undefined {

@@ -242,43 +242,83 @@ export interface BodySettings {
   reach: number;
   /** How thick and bright the smoke is. */
   density: number;
-  /** The smoke's grain: 0 broad, soft volumes; 1 fine wisps. */
+  /** The fuzzy fog the movement carries and leaves as a wake. */
+  fog: number;
+  /** The luminous veins inside the body, like light through water. */
+  veins: number;
+  /** The veins' grain: 0 broad and soft; 1 fine and bright. */
   detail: number;
+  /** How much of the body's volume and the face's relief the light keeps, so it never goes flat. */
+  depth: number;
   /** How fast it moves. */
   speed: number;
   /** The glow round the body. */
   aura: number;
   /** The line of light on the body's outline. */
   outline: number;
-  /** The colour of the whole body of light, "#rrggbb". */
-  color: string;
+  /** How long the smoke lingers where the body was: 0 follows tightly, 1 leaves long wakes. */
+  trail: number;
+  /** How much the smoke curls of its own accord. */
+  swirl: number;
+  /** How strongly a movement pushes the smoke. */
+  motion: number;
+  /** How strongly the breath moves it: in towards the heart on the in-breath, out on the out-breath. */
+  breath: number;
+  /** The body of light's colours, one to four "#rrggbb": a gradient when there is more than one. */
+  colors: string[];
+  /** What the gradient runs along: how thick the smoke is, the body's height, or the distance from the heart. */
+  gradient: BodyGradient;
+  /** How fast the colours flow through the gradient; 0 holds them. */
+  flow: number;
 }
+
+export const BODY_GRADIENTS = ["density", "height", "heart"] as const;
+export type BodyGradient = (typeof BODY_GRADIENTS)[number];
+export const MAX_BODY_COLORS = 4;
 
 export const BODY_DEFAULTS: BodySettings = {
   keep: 0.03,
   reach: 0.4,
   density: 1,
+  fog: 1,
+  veins: 1,
   detail: 0.5,
+  depth: 1,
   speed: 1,
   aura: 1,
   outline: 1,
-  color: "#8251ff",
+  trail: 0.6,
+  swirl: 1,
+  motion: 1,
+  breath: 1,
+  flow: 0,
+  colors: ["#8251ff"],
+  gradient: "density",
 };
 
 export const BODY_RANGES = {
   keep: { min: 0, max: 0.6, step: 0.01 },
   reach: { min: 0, max: 1, step: 0.05 },
   density: { min: 0, max: 2, step: 0.05 },
+  fog: { min: 0, max: 2, step: 0.05 },
+  veins: { min: 0, max: 2, step: 0.05 },
   detail: { min: 0, max: 1, step: 0.05 },
+  depth: { min: 0, max: 2, step: 0.05 },
   speed: { min: 0, max: 3, step: 0.05 },
   aura: { min: 0, max: 2, step: 0.05 },
   outline: { min: 0, max: 2, step: 0.05 },
+  trail: { min: 0, max: 1, step: 0.05 },
+  swirl: { min: 0, max: 2, step: 0.05 },
+  motion: { min: 0, max: 2, step: 0.05 },
+  breath: { min: 0, max: 2, step: 0.05 },
+  flow: { min: 0, max: 1, step: 0.05 },
 } as const;
 export type BodyRangeKey = keyof typeof BODY_RANGES;
 export const BODY_RANGE_KEYS = Object.keys(BODY_RANGES) as BodyRangeKey[];
 
-const BODY_PARAMS = { keep: "bk", reach: "br", density: "bd", detail: "bx", speed: "bs", aura: "ba", outline: "bo" } as const satisfies Record<BodyRangeKey, string>;
+const BODY_PARAMS = { keep: "bk", reach: "br", density: "bd", fog: "bn", veins: "bv", detail: "bx", depth: "bp", speed: "bs", aura: "ba", outline: "bo", trail: "bt", swirl: "bw", motion: "bm", breath: "bb", flow: "bf" } as const satisfies Record<BodyRangeKey, string>;
 const BODY_COLOR_PARAM = "bc";
+const BODY_GRADIENT_PARAM = "bg";
 const BODY_HEX = /^#[0-9a-f]{6}$/;
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
@@ -287,18 +327,96 @@ export function bodyToSearch(body: BodySettings, q: URLSearchParams) {
   for (const key of BODY_RANGE_KEYS) {
     if (body[key] !== BODY_DEFAULTS[key]) q.set(BODY_PARAMS[key], String(round3(body[key])));
   }
-  if (body.color !== BODY_DEFAULTS.color) q.set(BODY_COLOR_PARAM, body.color.slice(1));
+  const colors = body.colors.map((c) => c.slice(1)).join("-");
+  if (colors !== BODY_DEFAULTS.colors.map((c) => c.slice(1)).join("-")) q.set(BODY_COLOR_PARAM, colors);
+  if (body.gradient !== BODY_DEFAULTS.gradient) q.set(BODY_GRADIENT_PARAM, body.gradient);
 }
 
 /** Reads what `bodyToSearch` wrote; anything missing or out of range is the default. */
 export function parseBody(q: URLSearchParams): BodySettings {
-  const body = { ...BODY_DEFAULTS };
+  const body = { ...BODY_DEFAULTS, colors: [...BODY_DEFAULTS.colors] };
   for (const key of BODY_RANGE_KEYS) {
     const raw = q.get(BODY_PARAMS[key]);
     const v = raw === null ? NaN : Number(raw);
     if (Number.isFinite(v)) body[key] = round3(Math.min(BODY_RANGES[key].max, Math.max(BODY_RANGES[key].min, v)));
   }
-  const hex = `#${q.get(BODY_COLOR_PARAM) ?? ""}`.toLowerCase();
-  if (BODY_HEX.test(hex)) body.color = hex;
+  // One colour ("bc=8251ff", as links made before gradients) or up to four joined by "-".
+  const colors = (q.get(BODY_COLOR_PARAM) ?? "")
+    .split("-")
+    .map((c) => `#${c}`.toLowerCase())
+    .filter((c) => BODY_HEX.test(c))
+    .slice(0, MAX_BODY_COLORS);
+  if (colors.length) body.colors = colors;
+  const gradient = q.get(BODY_GRADIENT_PARAM);
+  if ((BODY_GRADIENTS as readonly string[]).includes(gradient ?? "")) body.gradient = gradient as BodyGradient;
   return body;
+}
+
+/* ------------------------------------------------------------ the head */
+
+/** Face points that set the head's pose: the outer corners of the eyes, the top of the forehead, the chin. */
+export const FACE_RIGHT_EYE = 33;
+export const FACE_LEFT_EYE = 263;
+export const FACE_TOP = 10;
+export const FACE_CHIN = 152;
+
+/**
+ * Where the head is and which way it faces (D-190), from four of the face
+ * landmarker's points. Only this is used: no mesh is drawn, so nothing can
+ * show an edge on the face.
+ */
+export interface HeadPose {
+  /** Halfway between forehead and chin, in 0..1 of the image (y down). */
+  x: number;
+  y: number;
+  /** The distance between the outer corners of the eyes, in heights of the image. */
+  unit: number;
+  /**
+   * The head's axes in the image's (x right, y down, z away from the camera,
+   * all in heights of the image): across from one eye to the other, down from
+   * forehead to chin, and into the head. Nine numbers, axis after axis.
+   */
+  axes: number[];
+}
+
+/** Points come as MediaPipe gives them: x and y in 0..1 of the image, z depth on x's scale. */
+export function headPose(points: readonly { x: number; y: number; z: number }[], aspect: number): HeadPose | null {
+  const at = (i: number) => {
+    const p = points[i];
+    return p ? [p.x * aspect, p.y, p.z * aspect] : null;
+  };
+  const right = at(FACE_RIGHT_EYE);
+  const left = at(FACE_LEFT_EYE);
+  const top = at(FACE_TOP);
+  const chin = at(FACE_CHIN);
+  if (!right || !left || !top || !chin) return null;
+  const sub = (a: number[], b: number[]) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const across = sub(left, right);
+  const unit = Math.hypot(across[0], across[1], across[2]);
+  if (unit < 1e-6) return null;
+  const x = across.map((v) => v / unit);
+  const down = sub(chin, top);
+  const square = down.map((v, i) => v - x[i] * dot(down, x));
+  const length = Math.hypot(square[0], square[1], square[2]);
+  if (length < 1e-6) return null;
+  const y = square.map((v) => v / length);
+  const z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+  return { x: (top[0] + chin[0]) / 2 / aspect, y: (top[1] + chin[1]) / 2, unit, axes: [...x, ...y, ...z] };
+}
+
+/**
+ * The turn that takes a point seen in the view back into the head's own axes,
+ * for the shader (a mat3, column after column). The view is the image
+ * mirrored when `mirrored`, so across is flipped on both sides of the turn.
+ * A head facing the camera squarely gives no turn at all.
+ */
+export function headTurn(pose: HeadPose, mirrored: boolean): number[] {
+  const flip = mirrored ? -1 : 1;
+  // The head's axes as columns of R (head to image); in the view, R' = M R M with M flipping x.
+  const r = (row: number, col: number) => pose.axes[col * 3 + row] * (row === 0 ? flip : 1) * (col === 0 ? flip : 1);
+  // The way back is R' transposed; column-major, its column c is R' row c.
+  const out: number[] = [];
+  for (let c = 0; c < 3; c++) for (let k = 0; k < 3; k++) out.push(r(c, k));
+  return out;
 }

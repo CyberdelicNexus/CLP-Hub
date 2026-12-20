@@ -1,23 +1,26 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
-import { bindNoise, NOISE_GLSL } from "@/components/landing/orb-noise";
-import { coverFit, dissolveFor, framingOf, heartFrom, OneEuro, ORB_SPAN, toView, viewToSource, type BodySettings, type Heart, type Journey } from "@/domain/mirror";
+import { bindNoise } from "@/components/landing/orb-noise";
+import { coverFit, dissolveFor, framingOf, headPose, headTurn, heartFrom, OneEuro, ORB_SPAN, toView, viewToSource, BODY_GRADIENTS, type BodySettings, type Heart, type Journey } from "@/domain/mirror";
 import { MirrorCamera } from "./camera";
+import { FLOW_FRAG, PICTURE_FRAG, SMOKE_FRAG, VERT } from "./shaders";
 
 /**
  * The breathing mirror's picture (D-177): the camera's image, mirrored, behind
  * the guide's light, and the light moved onto the heart of the person in it.
  *
- * One WebGL pass draws the whole screen. Early on it is the camera's image.
  * As the breaths go by (dissolveFor) the room fades into the starfield behind
  * it, and the person becomes a body of light: a faint trace of their image
  * (`body.keep`) under a line of light on their outline, a glow and an aura
- * round it, and an energy smoke that fills the body and billows a little way
- * off it, all in the body's colour (`body.color`), swelling with each
- * in-breath. The smoke's texture is the light's own organic cloud (the
- * home page's light, breath-orb.tsx): a slow warp, a cloud and finer wisps,
- * here rising. The facilitator tunes all of it in the panel's "Cuerpo" tab.
+ * round it, and a smoke that lives on the body: it is carried by their
+ * movements and leaves a wake, curls of its own accord, is drawn in towards
+ * the heart on each in-breath and let out on each out-breath, and fades
+ * once it strays further than the reach allows. It is drawn as a fuzzy fog
+ * and luminous veins, shaded by a guess at the body's depth and the face's
+ * relief, in the body's colours (`body.colors`, a gradient when there are
+ * more). The facilitator tunes all of it
+ * in the panel's "Cuerpo" tab. The passes are described in shaders.ts.
  *
  * The outline is the selfie segmenter's mask (camera.ts). It is blurred three
  * times on the CPU and sent as one texture: red is the body, green the near
@@ -27,120 +30,23 @@ import { MirrorCamera } from "./camera";
  *
  * Everything here runs in the browser. Frames are read, drawn and dropped.
  */
-const VERT = `
-attribute vec2 aPos;
-varying vec2 vUv;
-void main() {
-  vUv = aPos;
-  gl_Position = vec4(aPos, 0.0, 1.0);
-}`;
 
-const FRAG = `
-precision highp float;
-varying vec2 vUv;
-uniform sampler2D uVideo;
-uniform sampler2D uMask;
-uniform vec4 uMap;
-uniform float uAspect;
-uniform float uTime;
-uniform float uSmokeTime;
-uniform float uLevel;
-uniform float uDissolve;
-uniform float uVideoOn;
-uniform float uMaskOn;
-uniform float uKeep;
-uniform float uReach;
-uniform float uDensity;
-uniform float uDetail;
-uniform float uAura;
-uniform float uOutline;
-uniform vec3 uDeep;
-uniform vec3 uMid;
-uniform vec3 uLight;
-${NOISE_GLSL}
+/** Height of the textures the movement and the smoke are kept in: both are soft, and the wisps are drawn at full size over them. */
+const SIM_HEIGHT = 240;
+/** The kept passes never step further than this (s), so a slow frame cannot throw the smoke. */
+const SIM_STEP = 1 / 20;
+/** How long (ms) the head's pose still counts after the face was last seen. */
+const FACE_LOST_AFTER = 500;
 
-float fbm3(vec2 p) {
-  float v = 0.0;
-  float a = 0.5;
-  for (int i = 0; i < 3; i++) {
-    v += a * noise(p);
-    p = p * 2.03 + vec2(17.1, 9.2);
-    a *= 0.5;
+/** The body's colours as the shader's stops: four rgb triples (the last repeated to fill), and how many there are. */
+function bodyStops(colors: readonly string[]): { stops: Float32Array; count: number } {
+  const stops = new Float32Array(12);
+  const count = Math.max(1, Math.min(4, colors.length));
+  for (let i = 0; i < 4; i++) {
+    const n = Number.parseInt((colors[Math.min(i, count - 1)] ?? "#8251ff").slice(1), 16);
+    stops.set([((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255], i * 3);
   }
-  return v / 0.875;
-}
-
-// From the view (0..1, top left) to the camera's image, mirrored and cropped to cover.
-vec2 src(vec2 s) { return vec2(s.x * uMap.x + uMap.y, s.y * uMap.z + uMap.w); }
-// Red: the body. Green: the near blur. Blue: the far blur. Alpha: the widest.
-vec4 field(vec2 s) { return texture2D(uMask, src(s)) * uMaskOn; }
-
-void main() {
-  vec2 s = vec2(vUv.x * 0.5 + 0.5, 0.5 - vUv.y * 0.5);
-  vec2 q = vec2(s.x * uAspect, s.y);
-  float t = uTime;
-  float d = uDissolve;
-
-  vec3 video = texture2D(uVideo, src(s)).rgb;
-  vec4 f = field(s);
-  float m = smoothstep(0.3, 0.7, f.r);
-
-  vec3 energy = vec3(0.0);
-  if (d > 0.002 && uMaskOn > 0.002) {
-    float outside = 1.0 - m;
-
-    // The outline and the aura, read where they are.
-    vec2 flow = vec2(fbm3(q * 2.2 + vec2(0.0, t * 0.22)), fbm3(q * 2.2 + vec2(4.7, t * 0.22) + 2.3)) - 0.5;
-    vec4 fb = field(s + vec2(flow.x / uAspect, flow.y) * 0.05 + vec2(0.0, 0.035 + 0.025 * uLevel));
-    float edge = clamp(f.g * (1.0 - f.g) * 4.0, 0.0, 1.0);
-    edge = edge * edge;
-    float rim = smoothstep(0.06, 0.5, f.g) * outside;
-    float aura = smoothstep(0.0, mix(0.5, 0.26, uLevel), fb.b) * outside;
-
-    // The smoke's texture: the light's organic cloud, warped slowly and rising.
-    float ts = uSmokeTime;
-    vec2 p = q * mix(1.6, 4.2, uDetail);
-    vec2 warp = vec2(fbm(p * 0.45 + vec2(ts * 0.09, -ts * 0.06)), fbm(p * 0.45 + vec2(-ts * 0.07, ts * 0.08) + 31.7)) - 0.47;
-    vec2 pq = p + warp * 1.1;
-    float cloud = fbm(pq + vec2(-ts * 0.05, ts * 0.2));
-    float wisp = fbm(pq * 2.1 + vec2(ts * 0.08, ts * 0.34) + 7.7);
-    float grain = smoothstep(0.28, 0.8, cloud) * (0.5 + 0.5 * smoothstep(0.3, 0.75, wisp));
-
-    // Where the smoke may be: the widest blur, bent by the same warp and read a
-    // little below so it lifts off the body. Reach sets how far it goes; it
-    // never passes the widest blur, so it keeps its distance from the body.
-    vec2 bend = vec2(warp.x / uAspect, warp.y) * mix(0.03, 0.12, uReach);
-    vec4 fs = field(s + bend + vec2(0.0, mix(0.01, 0.05, uReach) + 0.02 * uReach * uLevel));
-    float from = mix(0.34, 0.02, uReach);
-    float mass = smoothstep(from, from + mix(0.4, 0.28, uLevel), fs.a);
-    float smoke = mass * (0.15 + 0.85 * grain);
-
-    float lift = mix(0.75, 1.2, uLevel);
-    vec3 glow = uLight * aura * 0.32 * uAura + uMid * rim * 0.45 * uAura + mix(vec3(1.0), uLight, 0.3) * edge * 0.55 * uOutline;
-    glow = 1.0 - exp(-glow * lift * 1.6);
-    // The smoke saturates to its own colour, never to white: deep where thin, the colour itself, paler where thickest.
-    float sm = 1.0 - exp(-smoke * uDensity * lift * 2.2);
-    vec3 haze = mix(uDeep, uMid, smoothstep(0.25, 0.8, sm));
-    haze = mix(haze, uLight, smoothstep(0.75, 1.0, sm) * 0.35) * sm;
-    energy = (1.0 - (1.0 - glow) * (1.0 - haze)) * d;
-  }
-
-  // The room cools and goes; a trace of the body stays.
-  float lum = dot(video, vec3(0.299, 0.587, 0.114));
-  vec3 cool = mix(video, lum * vec3(0.74, 0.82, 1.0) * 1.08, 0.35);
-  vec3 graded = mix(video, cool, smoothstep(0.0, 0.7, d));
-  float keep = mix(1.0, m * uKeep, d) * uVideoOn;
-
-  float alpha = clamp(keep + max(energy.r, max(energy.g, energy.b)), 0.0, 1.0);
-  vec3 col = min(graded * keep + energy, vec3(alpha));
-  gl_FragColor = vec4(col, alpha);
-}`;
-
-/** The body's colour as the shader's three tones: deep, itself, and pale. */
-function bodyTones(hex: string): { deep: number[]; mid: number[]; light: number[] } {
-  const n = Number.parseInt(hex.slice(1), 16);
-  const mid = [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-  return { deep: mid.map((c) => c * 0.6), mid, light: mid.map((c) => c + (1 - c) * 0.5) };
+  return { stops, count };
 }
 
 /** The pose model's input: small, since the body's outline and shoulders need no more. */
@@ -155,6 +61,19 @@ const FRAMING_AFTER = 1500;
 const REST_Y = 0.44;
 
 const ease = (from: number, to: number, dt: number, seconds: number) => from + (to - from) * (1 - Math.exp(-dt / seconds));
+
+/** The head as the shader takes it: how much it counts, its centre (view, 0..1), its half-width and half-height (view heights), its turn. */
+interface Head {
+  on: number;
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+  turn: number[];
+}
+/** The head's half-width and half-height, in eye-corner distances: the face and some hair round it. */
+const HEAD_HALF = { x: 1.05, y: 1.4 };
+const NO_TURN = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 /**
  * The body's outline, kept between frames: the segmenter's mask, half new and
@@ -280,11 +199,39 @@ export function MirrorLayer(props: MirrorLayerProps) {
     if (orb) observer.observe(orb);
 
     /* ------------------------------------------------------------- GL */
-    const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
+    // WebGL2 where it exists, for float textures to keep the smoke in; WebGL1 draws it without them.
+    const options = { alpha: true, premultipliedAlpha: true, antialias: false };
+    const gl2 = canvas.getContext("webgl2", options) as WebGL2RenderingContext | null;
+    const gl = (gl2 ?? canvas.getContext("webgl", options)) as WebGLRenderingContext | null;
+    let disposeGl = () => {};
     let draw: ((u: Uniforms) => void) | null = null;
     let uploadVideo: ((video: HTMLVideoElement) => void) | null = null;
     let uploadMask: ((data: Uint8Array, w: number, h: number) => void) | null = null;
-    type Uniforms = { map: readonly number[]; aspect: number; time: number; smokeTime: number; level: number; dissolve: number; videoOn: number; maskOn: number; body: BodySettings };
+    type Uniforms = {
+      map: readonly number[];
+      aspect: number;
+      time: number;
+      smokeTime: number;
+      level: number;
+      dissolve: number;
+      videoOn: number;
+      maskOn: number;
+      body: BodySettings;
+      /** Seconds to move the smoke on by; 0 holds it. */
+      step: number;
+      /** A new mask this frame, and the seconds since the last one; whether that one was seen too. */
+      maskNew: boolean;
+      maskDt: number;
+      inject: boolean;
+      /** Where the light sits, in the view (0..1, top left). */
+      heart: readonly [number, number];
+      /** The breath's pull: positive while it fills, negative while it empties. */
+      breath: number;
+      /** How far the colours have flowed along the gradient. */
+      colorShift: number;
+      /** The head: how much it counts (1 while seen), its centre in the view, its half-width and half-height in view heights, its turn. */
+      head: Head;
+    };
 
     if (gl && gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)?.precision) {
       const compile = (type: number, source: string) => {
@@ -293,23 +240,42 @@ export function MirrorLayer(props: MirrorLayerProps) {
         gl.compileShader(shader);
         return shader;
       };
-      const program = gl.createProgram()!;
-      gl.attachShader(program, compile(gl.VERTEX_SHADER, VERT));
-      gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAG));
-      gl.linkProgram(program);
-      if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        gl.useProgram(program);
-        bindNoise(gl, program);
+      const link = (frag: string) => {
+        const program = gl.createProgram()!;
+        gl.attachShader(program, compile(gl.VERTEX_SHADER, VERT));
+        gl.attachShader(program, compile(gl.FRAGMENT_SHADER, frag));
+        gl.bindAttribLocation(program, 0, "aPos");
+        gl.linkProgram(program);
+        return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
+      };
+      const picture = link(PICTURE_FRAG);
+      if (picture) {
+        const flowProgram = link(FLOW_FRAG);
+        const smokeProgram = link(SMOKE_FRAG);
         const quad = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, quad);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-        const aPos = gl.getAttribLocation(program, "aPos");
-        gl.enableVertexAttribArray(aPos);
-        gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
-        const u = (name: string) => gl.getUniformLocation(program, name);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-        // The camera's image on unit 1 and the body's outline on unit 2 (the noise has unit 0).
-        const texture = (unit: number, sampler: string) => {
+        // Texture units: 0 the noise, 1 the camera's image, 2 the outline, 3 the movement, 4 the smoke; 5 for making textures.
+        gl.useProgram(picture);
+        bindNoise(gl, picture);
+        const samplers = (program: WebGLProgram | null, units: Record<string, number>) => {
+          if (!program) return;
+          gl.useProgram(program);
+          for (const [name, unit] of Object.entries(units)) gl.uniform1i(gl.getUniformLocation(program, name), unit);
+        };
+        samplers(picture, { uNoise: 0, uVideo: 1, uMask: 2, uSmoke: 4 });
+        samplers(flowProgram, { uMask: 2, uFlow: 3 });
+        samplers(smokeProgram, { uNoise: 0, uMask: 2, uFlow: 3, uSmoke: 4 });
+        const locations = <K extends string>(program: WebGLProgram | null, names: Record<K, string>) => {
+          const out = {} as Record<K, WebGLUniformLocation | null>;
+          for (const key of Object.keys(names) as K[]) out[key] = program ? gl.getUniformLocation(program, names[key]) : null;
+          return out;
+        };
+
+        const texture = (unit: number) => {
           const tex = gl.createTexture();
           gl.activeTexture(gl.TEXTURE0 + unit);
           gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -318,15 +284,23 @@ export function MirrorLayer(props: MirrorLayerProps) {
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-          gl.uniform1i(u(sampler), unit);
           return tex;
         };
-        const videoTex = texture(1, "uVideo");
-        const maskTex = texture(2, "uMask");
+        const videoTex = texture(1);
+        const maskTex = texture(2);
+        // WebGL2 keeps the camera's image with its smaller copies (mipmaps): the relief reads the form from
+        // them, the light and shade of brow, cheekbones and eyes without any detail, and nothing leaves the GPU.
+        const reliefOn = gl2 ? 1 : 0;
+        if (gl2) {
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, videoTex);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        }
         uploadVideo = (video) => {
           gl.activeTexture(gl.TEXTURE1);
           gl.bindTexture(gl.TEXTURE_2D, videoTex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
+          if (gl2) gl.generateMipmap(gl.TEXTURE_2D);
         };
         uploadMask = (data, w, h) => {
           gl.activeTexture(gl.TEXTURE2);
@@ -335,26 +309,176 @@ export function MirrorLayer(props: MirrorLayerProps) {
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
         };
 
-        const loc = {
-          map: u("uMap"),
-          aspect: u("uAspect"),
-          time: u("uTime"),
-          level: u("uLevel"),
-          dissolve: u("uDissolve"),
-          videoOn: u("uVideoOn"),
-          maskOn: u("uMaskOn"),
-          smokeTime: u("uSmokeTime"),
-          keep: u("uKeep"),
-          reach: u("uReach"),
-          density: u("uDensity"),
-          detail: u("uDetail"),
-          aura: u("uAura"),
-          outline: u("uOutline"),
-          deep: u("uDeep"),
-          mid: u("uMid"),
-          light: u("uLight"),
+
+        /* The kept textures: half floats, drawn into and read back with smoothing. */
+        const half = (() => {
+          if (!flowProgram || !smokeProgram) return null;
+          if (gl2) {
+            if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) return null;
+            return { internal: gl2.RGBA16F as number, type: gl2.HALF_FLOAT as number };
+          }
+          const ext = gl.getExtension("OES_texture_half_float");
+          if (!ext || !gl.getExtension("OES_texture_half_float_linear")) return null;
+          gl.getExtension("EXT_color_buffer_half_float");
+          return { internal: gl.RGBA as number, type: ext.HALF_FLOAT_OES };
+        })();
+        type Target = { tex: WebGLTexture; fb: WebGLFramebuffer };
+        const target = (w: number, h: number): Target | null => {
+          if (!half) return null;
+          const tex = gl.createTexture()!;
+          gl.activeTexture(gl.TEXTURE5);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, half.internal, w, h, 0, gl.RGBA, half.type, null);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          const fb = gl.createFramebuffer()!;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+          const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+          if (ok) {
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+          }
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          if (ok) return { tex, fb };
+          gl.deleteFramebuffer(fb);
+          gl.deleteTexture(tex);
+          return null;
         };
-        let tonesOf = "";
+        let kept: { w: number; h: number; flow: Target[]; smoke: Target[] } | null = null;
+        let keepable = half !== null;
+        const release = () => {
+          for (const t of [...(kept?.flow ?? []), ...(kept?.smoke ?? [])]) {
+            gl.deleteFramebuffer(t.fb);
+            gl.deleteTexture(t.tex);
+          }
+          kept = null;
+        };
+        const keptFor = (aspect: number) => {
+          if (!keepable) return null;
+          const h = SIM_HEIGHT;
+          const w = Math.max(16, Math.round(h * aspect));
+          if (kept && kept.w === w && kept.h === h) return kept;
+          release();
+          const made = [target(w, h), target(w, h), target(w, h), target(w, h)];
+          if (made.some((t) => !t)) {
+            for (const t of made) {
+              if (!t) continue;
+              gl.deleteFramebuffer(t.fb);
+              gl.deleteTexture(t.tex);
+            }
+            keepable = false;
+            return null;
+          }
+          const [a, b, c, d] = made as Target[];
+          kept = { w, h, flow: [a, b], smoke: [c, d] };
+          return kept;
+        };
+
+        const at = {
+          picture: locations(picture, {
+            map: "uMap",
+            aspect: "uAspect",
+            time: "uTime",
+            level: "uLevel",
+            dissolve: "uDissolve",
+            videoOn: "uVideoOn",
+            maskOn: "uMaskOn",
+            simOn: "uSimOn",
+            headOn: "uHeadOn",
+            headCenter: "uHeadCenter",
+            headRadius: "uHeadRadius",
+            headTurn: "uHeadTurn",
+            reliefOn: "uReliefOn",
+            smokeTime: "uSmokeTime",
+            keep: "uKeep",
+            reach: "uReach",
+            density: "uDensity",
+            detail: "uDetail",
+            aura: "uAura",
+            outline: "uOutline",
+            fog: "uFog",
+            veins: "uVeins",
+            depth: "uDepth",
+            heart: "uHeart",
+            stops: "uStops",
+            stopCount: "uStopCount",
+            gradient: "uGradient",
+            colorShift: "uColorShift",
+          }),
+          flow: locations(flowProgram, {
+            map: "uMap",
+            aspect: "uAspect",
+            texel: "uTexel",
+            dt: "uDt",
+            maskNew: "uMaskNew",
+            maskDt: "uMaskDt",
+            inject: "uInject",
+            motion: "uMotion",
+            trail: "uTrail",
+          }),
+          smoke: locations(smokeProgram, {
+            map: "uMap",
+            aspect: "uAspect",
+            dt: "uDt",
+            time: "uTime",
+            maskOn: "uMaskOn",
+            level: "uLevel",
+            reach: "uReach",
+            trail: "uTrail",
+            swirl: "uSwirl",
+            breath: "uBreath",
+            heart: "uHeart",
+          }),
+        };
+        let stopsOf = "";
+
+        /** Moves the movement and the smoke on by `v.step` seconds. */
+        const advance = (v: Uniforms, aspect: number) => {
+          const k = keptFor(aspect);
+          if (!k || !flowProgram || !smokeProgram) return;
+          const b = v.body;
+          gl.viewport(0, 0, k.w, k.h);
+
+          gl.useProgram(flowProgram);
+          gl.activeTexture(gl.TEXTURE3);
+          gl.bindTexture(gl.TEXTURE_2D, k.flow[0].tex);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, k.flow[1].fb);
+          gl.uniform4fv(at.flow.map, v.map as number[]);
+          gl.uniform1f(at.flow.aspect, aspect);
+          gl.uniform2f(at.flow.texel, 1 / k.w, 1 / k.h);
+          gl.uniform1f(at.flow.dt, v.step);
+          gl.uniform1f(at.flow.maskNew, v.maskNew ? 1 : 0);
+          gl.uniform1f(at.flow.maskDt, v.maskDt);
+          gl.uniform1f(at.flow.inject, v.inject ? 1 : 0);
+          gl.uniform1f(at.flow.motion, b.motion);
+          gl.uniform1f(at.flow.trail, b.trail);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          k.flow.reverse();
+
+          gl.useProgram(smokeProgram);
+          gl.activeTexture(gl.TEXTURE3);
+          gl.bindTexture(gl.TEXTURE_2D, k.flow[0].tex);
+          gl.activeTexture(gl.TEXTURE4);
+          gl.bindTexture(gl.TEXTURE_2D, k.smoke[0].tex);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, k.smoke[1].fb);
+          gl.uniform4fv(at.smoke.map, v.map as number[]);
+          gl.uniform1f(at.smoke.aspect, aspect);
+          gl.uniform1f(at.smoke.dt, v.step);
+          gl.uniform1f(at.smoke.time, v.smokeTime);
+          gl.uniform1f(at.smoke.maskOn, v.maskOn);
+          gl.uniform1f(at.smoke.level, v.level);
+          gl.uniform1f(at.smoke.reach, b.reach);
+          gl.uniform1f(at.smoke.trail, b.trail);
+          gl.uniform1f(at.smoke.swirl, b.swirl);
+          gl.uniform1f(at.smoke.breath, v.breath);
+          gl.uniform2f(at.smoke.heart, v.heart[0], v.heart[1]);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          k.smoke.reverse();
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        };
 
         draw = (v) => {
           // One canvas pixel per CSS pixel at most: the field is soft, and a full-screen pass is the costly part.
@@ -365,34 +489,54 @@ export function MirrorLayer(props: MirrorLayerProps) {
             canvas.width = w;
             canvas.height = h;
           }
+          const aspect = view.width / view.height;
+          if (v.step > 0) advance(v, aspect);
+
+          gl.useProgram(picture);
           gl.viewport(0, 0, w, h);
-          gl.uniform4fv(loc.map, v.map as number[]);
-          gl.uniform1f(loc.aspect, view.width / view.height);
-          gl.uniform1f(loc.time, v.time);
-          gl.uniform1f(loc.level, v.level);
-          gl.uniform1f(loc.dissolve, v.dissolve);
-          gl.uniform1f(loc.videoOn, v.videoOn);
-          gl.uniform1f(loc.maskOn, v.maskOn);
-          gl.uniform1f(loc.smokeTime, v.smokeTime);
+          gl.activeTexture(gl.TEXTURE4);
+          gl.bindTexture(gl.TEXTURE_2D, kept ? kept.smoke[0].tex : null);
+          const at1 = at.picture;
+          gl.uniform4fv(at1.map, v.map as number[]);
+          gl.uniform1f(at1.aspect, aspect);
+          gl.uniform1f(at1.time, v.time);
+          gl.uniform1f(at1.level, v.level);
+          gl.uniform1f(at1.dissolve, v.dissolve);
+          gl.uniform1f(at1.videoOn, v.videoOn);
+          gl.uniform1f(at1.maskOn, v.maskOn);
+          gl.uniform1f(at1.simOn, kept ? 1 : 0);
+          gl.uniform1f(at1.headOn, v.head.on);
+          gl.uniform2f(at1.headCenter, v.head.x, v.head.y);
+          gl.uniform2f(at1.headRadius, v.head.rx, v.head.ry);
+          gl.uniformMatrix3fv(at1.headTurn, false, v.head.turn);
+          gl.uniform1f(at1.reliefOn, reliefOn);
+          gl.uniform1f(at1.smokeTime, v.smokeTime);
           const b = v.body;
-          gl.uniform1f(loc.keep, b.keep);
-          gl.uniform1f(loc.reach, b.reach);
-          gl.uniform1f(loc.density, b.density);
-          gl.uniform1f(loc.detail, b.detail);
-          gl.uniform1f(loc.aura, b.aura);
-          gl.uniform1f(loc.outline, b.outline);
-          if (tonesOf !== b.color) {
-            tonesOf = b.color;
-            const tones = bodyTones(b.color);
-            gl.uniform3fv(loc.deep, tones.deep);
-            gl.uniform3fv(loc.mid, tones.mid);
-            gl.uniform3fv(loc.light, tones.light);
+          gl.uniform1f(at1.keep, b.keep);
+          gl.uniform1f(at1.reach, b.reach);
+          gl.uniform1f(at1.density, b.density);
+          gl.uniform1f(at1.detail, b.detail);
+          gl.uniform1f(at1.aura, b.aura);
+          gl.uniform1f(at1.outline, b.outline);
+          gl.uniform1f(at1.fog, b.fog);
+          gl.uniform1f(at1.veins, b.veins);
+          gl.uniform1f(at1.depth, b.depth);
+          gl.uniform2f(at1.heart, v.heart[0], v.heart[1]);
+          gl.uniform1f(at1.gradient, BODY_GRADIENTS.indexOf(b.gradient));
+          gl.uniform1f(at1.colorShift, v.colorShift);
+          const colors = b.colors.join();
+          if (stopsOf !== colors) {
+            stopsOf = colors;
+            const { stops, count } = bodyStops(b.colors);
+            gl.uniform3fv(at1.stops, stops);
+            gl.uniform1f(at1.stopCount, count);
           }
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         };
-        root.setAttribute("data-mirror-gl", "");
+        disposeGl = release;
+        root.setAttribute("data-mirror-gl", keepable ? "kept" : "");
       }
     }
 
@@ -405,7 +549,14 @@ export function MirrorLayer(props: MirrorLayerProps) {
     let lastFrame = -1;
     let lastUpload = -1;
     const outline = new Outline();
+    /** Where the head was last seen and how it was turned; the frame loop eases towards it. */
+    let headSeen: Head | null = null;
+    let faceSeenAt = -Infinity;
+    let faceTurn = false;
     let maskFresh = false;
+    /** For the movement pass: when the last mask came, and whether the pass saw it. */
+    let maskAt = -Infinity;
+    let maskSeen = false;
 
     const detect = (video: HTMLVideoElement, now: number) => {
       const { pose, segmenter } = camera;
@@ -431,6 +582,31 @@ export function MirrorLayer(props: MirrorLayerProps) {
       } catch {
         // A frame the model could not read: the next one will do.
       }
+      // The head every other time: the frame loop eases towards it anyway, and the time is better left to the frame.
+      const { face } = camera;
+      faceTurn = !faceTurn;
+      if (face && faceTurn) {
+        try {
+          const found = face.detectForVideo(small, now).faceLandmarks[0];
+          const pose = found ? headPose(found, w / h) : null;
+          if (pose) {
+            // From the camera's image to the view: mirrored, and scaled to cover it.
+            const map = viewToSource(vw, vh, view.width, view.height, true);
+            const unit = (pose.unit * vh * coverFit(vw, vh, view.width, view.height).scale) / view.height;
+            headSeen = {
+              on: 1,
+              x: (pose.x - map[1]) / map[0],
+              y: (pose.y - map[3]) / map[2],
+              rx: unit * HEAD_HALF.x,
+              ry: unit * HEAD_HALF.y,
+              turn: headTurn(pose, map[0] < 0),
+            };
+            faceSeenAt = now;
+          }
+        } catch {
+          // As below.
+        }
+      }
       if (!segmenter) return;
       try {
         segmenter.segmentForVideo(small, now, (result) => {
@@ -449,11 +625,16 @@ export function MirrorLayer(props: MirrorLayerProps) {
     const filters = { x: new OneEuro(), y: new OneEuro(), span: new OneEuro(0.4, 2) };
     const placed = { x: 0, y: 0, span: 0 };
     let presence = 0;
+    /** The head as drawn: eased towards where it was last seen, so it glides between detections. */
+    const head: Head = { on: 0, x: 0.5, y: 0.3, rx: 0.1, ry: 0.13, turn: [...NO_TURN] };
     let videoOn = 0;
     let maskOn = 0;
     let dissolve = 0;
     let clock = 0;
     let smokeClock = 0;
+    let colorClock = 0;
+    let lastLevel = level.current;
+    let breathRate = 0;
     let last = 0;
     let raf = 0;
 
@@ -466,6 +647,8 @@ export function MirrorLayer(props: MirrorLayerProps) {
       if (!still) {
         clock += dt;
         smokeClock += dt * body.speed;
+        // At full flow the colours go through the gradient and back about every twenty seconds.
+        colorClock += dt * body.flow * 0.1;
       }
 
       const video = camera.source;
@@ -486,9 +669,14 @@ export function MirrorLayer(props: MirrorLayerProps) {
           uploadVideo(video);
         }
       }
+      let maskNew = false;
+      let maskDt = 0;
       if (maskFresh && uploadMask && outline.width) {
         uploadMask(outline.bytes, outline.width, outline.height);
         maskFresh = false;
+        maskNew = true;
+        maskDt = Math.min(0.25, Math.max(0.02, (now - maskAt) / 1000));
+        maskAt = now;
       }
 
       // The light on the heart: filtered while seen; while lost, it eases back to its resting place.
@@ -511,16 +699,37 @@ export function MirrorLayer(props: MirrorLayerProps) {
       videoOn = ease(videoOn, ready ? 1 : 0, dt, 0.5);
       maskOn = ease(maskOn, ready && outline.width > 0 && now - seenAt < FRAMING_AFTER ? 1 : 0, dt, 0.6);
       dissolve = ease(dissolve, dissolveFor(journey.current), dt, 1.2);
+      head.on = ease(head.on, ready && headSeen && now - faceSeenAt < FACE_LOST_AFTER ? 1 : 0, dt, 0.4);
+      if (headSeen) {
+        // A new head jumps there; one already shown glides.
+        const glide = head.on < 0.02 ? 0 : 0.12;
+        const to = (from: number, target: number) => (glide ? ease(from, target, dt, glide) : target);
+        head.x = to(head.x, headSeen.x);
+        head.y = to(head.y, headSeen.y);
+        head.rx = to(head.rx, headSeen.rx);
+        head.ry = to(head.ry, headSeen.ry);
+        for (let i = 0; i < 9; i++) head.turn[i] = to(head.turn[i], headSeen.turn[i]);
+      }
 
+      const restX = view.width / 2;
+      const restY = view.height * REST_Y;
+      const x = restX + (placed.x - restX) * presence;
+      const y = restY + (placed.y - restY) * presence;
       if (orb) {
-        const restX = view.width / 2;
-        const restY = view.height * REST_Y;
-        const x = restX + (placed.x - restX) * presence;
-        const y = restY + (placed.y - restY) * presence;
         const fitted = (ORB_SPAN * placed.span * size) / view.orb;
         const k = 1 + (Math.min(2.5, Math.max(0.3, fitted || 1)) - 1) * presence;
         orb.style.transform = `translate3d(${(view.left + x).toFixed(1)}px, ${(view.top + y).toFixed(1)}px, 0) translate(-50%, -50%) scale(${k.toFixed(4)})`;
       }
+
+      // The breath's pull: how fast the breath is filling (+) or emptying (-), smoothed.
+      const breathNow = level.current;
+      if (dt > 0) breathRate = ease(breathRate, (breathNow - lastLevel) / dt, dt, 0.2);
+      lastLevel = breathNow;
+      const step = still ? 0 : Math.min(dt, SIM_STEP);
+      // A movement is only read between two masks the pass has both seen.
+      const inject = maskNew && maskSeen;
+      if (step > 0) maskSeen = maskNew || maskSeen;
+      else maskSeen = false;
 
       draw?.({
         map: ready ? viewToSource(vw, vh, view.width, view.height, true) : [0, 0, 0, 0],
@@ -532,6 +741,14 @@ export function MirrorLayer(props: MirrorLayerProps) {
         maskOn,
         smokeTime: smokeClock + 40,
         body,
+        step,
+        maskNew: maskNew && step > 0,
+        maskDt,
+        inject,
+        heart: [x / view.width, y / view.height],
+        breath: Math.max(-1.2, Math.min(1.2, breathRate * 3)) * body.breath,
+        colorShift: colorClock,
+        head,
       });
     };
     raf = requestAnimationFrame(tick);
@@ -539,6 +756,7 @@ export function MirrorLayer(props: MirrorLayerProps) {
     return () => {
       cancelAnimationFrame(raf);
       observer.disconnect();
+      disposeGl();
       root.removeAttribute("data-mirror-gl");
       if (orb) orb.style.transform = "";
     };

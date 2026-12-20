@@ -6,7 +6,7 @@ One Next.js application, one Postgres database (Supabase), one scheduled-job mec
 
 ```
 Browser ──► Next.js (Vercel)
-              ├─ (public)   numadelic.org home at /, breathing guide at /meditate (D-120) and its unlisted camera mirror at /meditate/espejo (D-177), newsletter sign-up at /newsletter (D-167) and on the home page (D-172, D-173); under /clearlight the recruitment site (ES/EN/GL) + study content pages   [no auth]
+              ├─ (public)   numadelic.org home at /, breathing guide at /meditate (D-120) and its unlisted camera mirror at /meditate/mirror (D-177, D-193), newsletter sign-up at /newsletter (D-167) and on the home page (D-172, D-173); under /clearlight the recruitment site (ES/EN/GL) + study content pages   [no auth]
               └─ (team)     /hub dashboard                                 [Supabase Auth]
                     │
                     ▼

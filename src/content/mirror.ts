@@ -1,8 +1,8 @@
 import type { PublicLocale } from "@/domain/locale";
-import type { BodyRangeKey } from "@/domain/mirror";
+import type { BodyGradient, BodyRangeKey } from "@/domain/mirror";
 
 /**
- * The breathing mirror at /meditate/espejo (D-177): the words that differ
+ * The breathing mirror at /meditate/mirror (D-177, D-193): the words that differ
  * from the breathing guide's (meditate.ts), whose phases, timer and panel it
  * shares. Spanish first; the Galician is a translation still to be reviewed
  * by a native speaker, like the guide's.
@@ -36,6 +36,10 @@ export interface MirrorCopy {
     title: string;
     note: string;
     color: string;
+    addColor: string;
+    removeColor: string;
+    gradient: string;
+    gradients: Record<BodyGradient, string>;
     ranges: Record<BodyRangeKey, string>;
     reset: string;
   };
@@ -67,14 +71,26 @@ export const MIRROR_COPY: Record<PublicLocale, MirrorCopy> = {
       title: "Cuerpo de luz",
       note: "Solo en el espejo. Cada cambio se ve al momento; el enlace y las configuraciones guardadas lo conservan.",
       color: "Color",
+      addColor: "Añadir un color",
+      removeColor: "Quitar este color",
+      gradient: "Degradado según",
+      gradients: { density: "Intensidad del humo", height: "Altura del cuerpo", heart: "Distancia al corazón" },
       ranges: {
         keep: "Cuerpo visible",
         reach: "Alcance del humo",
         density: "Densidad",
-        detail: "Detalle",
+        fog: "Niebla",
+        veins: "Venas",
+        detail: "Detalle de las venas",
+        depth: "Relieve",
         speed: "Velocidad",
         aura: "Aura",
         outline: "Contorno",
+        trail: "Estela",
+        swirl: "Remolino",
+        motion: "Respuesta al movimiento",
+        breath: "Pulso de la respiración",
+        flow: "Flujo del color",
       },
       reset: "Restablecer el cuerpo",
     },
@@ -104,14 +120,26 @@ export const MIRROR_COPY: Record<PublicLocale, MirrorCopy> = {
       title: "Body of light",
       note: "Mirror only. Every change shows at once; the link and saved setups keep it.",
       color: "Colour",
+      addColor: "Add a colour",
+      removeColor: "Remove this colour",
+      gradient: "Gradient along",
+      gradients: { density: "Smoke intensity", height: "Body height", heart: "Distance from the heart" },
       ranges: {
         keep: "Body visible",
         reach: "Smoke reach",
         density: "Density",
-        detail: "Detail",
+        fog: "Fog",
+        veins: "Veins",
+        detail: "Vein detail",
+        depth: "Relief",
         speed: "Speed",
         aura: "Aura",
         outline: "Outline",
+        trail: "Trail",
+        swirl: "Swirl",
+        motion: "Movement response",
+        breath: "Breath pull",
+        flow: "Colour flow",
       },
       reset: "Reset the body",
     },
@@ -141,14 +169,26 @@ export const MIRROR_COPY: Record<PublicLocale, MirrorCopy> = {
       title: "Corpo de luz",
       note: "Só no espello. Cada cambio vese ao momento; a ligazón e as configuracións gardadas consérvano.",
       color: "Cor",
+      addColor: "Engadir unha cor",
+      removeColor: "Quitar esta cor",
+      gradient: "Degradado segundo",
+      gradients: { density: "Intensidade do fume", height: "Altura do corpo", heart: "Distancia ao corazón" },
       ranges: {
         keep: "Corpo visible",
         reach: "Alcance do fume",
         density: "Densidade",
-        detail: "Detalle",
+        fog: "Néboa",
+        veins: "Veas",
+        detail: "Detalle das veas",
+        depth: "Relevo",
         speed: "Velocidade",
         aura: "Aura",
         outline: "Contorno",
+        trail: "Estela",
+        swirl: "Remuíño",
+        motion: "Resposta ao movemento",
+        breath: "Pulso da respiración",
+        flow: "Fluxo da cor",
       },
       reset: "Restablecer o corpo",
     },

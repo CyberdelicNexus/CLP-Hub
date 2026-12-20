@@ -1,10 +1,11 @@
-import type { ImageSegmenter, PoseLandmarker } from "@mediapipe/tasks-vision";
+import type { FaceLandmarker, ImageSegmenter, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { cameraOptions, type CameraOption, type Framing } from "@/domain/mirror";
 
 /**
- * The camera and the two models behind the breathing mirror (D-177): the
- * pose model finds the shoulders (and so the heart), and the selfie segmenter
- * finds the body's outline.
+ * The camera and the models behind the breathing mirror (D-177): the pose
+ * model finds the shoulders (and so the heart), the selfie segmenter finds the
+ * body's outline, and the face landmarker gives the head's place and turn,
+ * so the smoke round the head can curve with it (D-190).
  *
  * Everything stays in the browser. The camera's frames go to a <video> on the
  * page and to the models running in this tab; nothing is recorded, kept or
@@ -16,6 +17,7 @@ import { cameraOptions, type CameraOption, type Framing } from "@/domain/mirror"
 export const MEDIAPIPE_WASM = "/mediapipe";
 export const POSE_MODEL = "/models/pose_landmarker_lite.task";
 export const SEGMENTER_MODEL = "/models/selfie_segmenter.tflite";
+export const FACE_MODEL = "/models/face_landmarker.task";
 
 export type CameraStatus = "off" | "starting" | "on" | "denied" | "unavailable";
 /** The models: loading with the camera, ready, or failed (the light then breathes in the centre). */
@@ -58,8 +60,14 @@ async function quietly<T>(make: () => Promise<T>): Promise<T> {
   }
 }
 
-async function loadModels(): Promise<{ pose: PoseLandmarker; segmenter: ImageSegmenter | null }> {
-  const { FilesetResolver, ImageSegmenter, PoseLandmarker } = await import("@mediapipe/tasks-vision");
+interface Models {
+  pose: PoseLandmarker;
+  segmenter: ImageSegmenter | null;
+  face: FaceLandmarker | null;
+}
+
+async function loadModels(): Promise<Models> {
+  const { FaceLandmarker, FilesetResolver, ImageSegmenter, PoseLandmarker } = await import("@mediapipe/tasks-vision");
   const files = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM);
   const pose = (delegate: "GPU" | "CPU") =>
     PoseLandmarker.createFromOptions(files, {
@@ -77,8 +85,20 @@ async function loadModels(): Promise<{ pose: PoseLandmarker; segmenter: ImageSeg
     outputConfidenceMasks: true,
     outputCategoryMask: false,
   }).catch(() => null);
+  // The head's pose is a nicety: without it the smoke on the head is the body's.
+  const faceModel = (delegate: "GPU" | "CPU") =>
+    FaceLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetPath: FACE_MODEL, delegate },
+      runningMode: "VIDEO",
+      numFaces: 1,
+      outputFaceBlendshapes: false,
+      outputFacialTransformationMatrixes: false,
+    });
+  const face = faceModel("GPU")
+    .catch(() => faceModel("CPU"))
+    .catch(() => null);
   // The GPU is far quicker for the pose; some devices refuse it, and the CPU still keeps up at the small size we give it.
-  return { pose: await pose("GPU").catch(() => pose("CPU")), segmenter: await segmenter };
+  return { pose: await pose("GPU").catch(() => pose("CPU")), segmenter: await segmenter, face: await face };
 }
 
 /**
@@ -101,6 +121,8 @@ export class MirrorCamera {
   pose: PoseLandmarker | null = null;
   /** The body's outline; without it the light still sits on the heart, with no field round the body. */
   segmenter: ImageSegmenter | null = null;
+  /** The head's place and turn; without it the smoke on the head is the body's. */
+  face: FaceLandmarker | null = null;
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -135,9 +157,10 @@ export class MirrorCamera {
     if (!this.pose && this.snapshot.tracking !== "loading") {
       this.set({ tracking: "loading" });
       quietly(loadModels).then(
-        ({ pose, segmenter }) => {
+        ({ pose, segmenter, face }) => {
           this.pose = pose;
           this.segmenter = segmenter;
+          this.face = face;
           this.set({ tracking: "ready" });
         },
         () => this.set({ tracking: "failed" }),
@@ -231,5 +254,7 @@ export class MirrorCamera {
     this.pose = null;
     this.segmenter?.close();
     this.segmenter = null;
+    this.face?.close();
+    this.face = null;
   }
 }

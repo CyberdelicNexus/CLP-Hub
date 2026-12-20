@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { Bookmark, Check, Link2, Music2, RotateCcw, Save, Trash2, Upload, X } from "lucide-react";
+import { Bookmark, Check, Link2, Music2, Plus, RotateCcw, Save, Trash2, Upload, X } from "lucide-react";
 import { fill, type MeditateCopy } from "@/content/meditate";
 import {
   clampPattern,
@@ -34,7 +34,7 @@ import {
 } from "@/domain/breathing";
 import type { PublicLocale } from "@/domain/locale";
 import type { MirrorCopy } from "@/content/mirror";
-import { BODY_DEFAULTS, BODY_RANGE_KEYS, BODY_RANGES, type BodyRangeKey } from "@/domain/mirror";
+import { BODY_DEFAULTS, BODY_GRADIENTS, BODY_RANGE_KEYS, BODY_RANGES, MAX_BODY_COLORS, type BodyGradient, type BodyRangeKey } from "@/domain/mirror";
 import { localStore } from "./local-store";
 import { colorsOf, paletteFor } from "./palettes";
 
@@ -504,18 +504,56 @@ function BodySection({
 }) {
   const b = settings.body;
   const change = (patch: Partial<MeditateSettings["body"]>) => set({ body: { ...b, ...patch } });
-  const shown = (k: BodyRangeKey) => (k === "keep" || k === "reach" || k === "detail" ? `${Math.round(b[k] * 100)}%` : `${format.format(b[k])}×`);
+  const shown = (k: BodyRangeKey) =>
+    k === "keep" || k === "reach" || k === "detail" || k === "trail" || k === "flow" ? `${Math.round(b[k] * 100)}%` : `${format.format(b[k])}×`;
+  const colors = b.colors;
+  const setColor = (i: number, value: string) => change({ colors: colors.map((c, j) => (j === i ? value.toLowerCase() : c)) });
+  // A new stop starts from a colour not yet in the gradient.
+  const addColor = () => change({ colors: [...colors, BODY_SUGGESTIONS.find((c) => !colors.includes(c)) ?? colors[colors.length - 1]] });
+  const removeColor = (i: number) => change({ colors: colors.filter((_, j) => j !== i) });
+  // The flow only means something with two colours or more.
+  const ranges = BODY_RANGE_KEYS.filter((k) => k !== "flow" || colors.length > 1);
   return (
     <section className="m-panel__section" aria-labelledby="m-s-body">
       <h3 id="m-s-body" className="cl-eyebrow">
         {copy.title}
       </h3>
-      <label className="m-color m-body-color">
-        <input type="color" value={b.color} onChange={(e) => change({ color: e.target.value.toLowerCase() })} />
-        <span>{copy.color}</span>
-        <output>{b.color}</output>
-      </label>
-      {BODY_RANGE_KEYS.map((k) => (
+      <div className="m-body-colors" role="group" aria-label={copy.color}>
+        <span className="m-body-colors__label">{copy.color}</span>
+        <div className="m-body-colors__stops">
+          {colors.map((c, i) => (
+            <span key={i} className="m-body-stop">
+              <label className="m-color">
+                <input type="color" value={c} aria-label={`${copy.color} ${i + 1}`} onChange={(e) => setColor(i, e.target.value)} />
+              </label>
+              {colors.length > 1 && (
+                <button type="button" className="m-body-stop__remove" aria-label={`${copy.removeColor} (${i + 1})`} title={copy.removeColor} onClick={() => removeColor(i)}>
+                  <X size={11} aria-hidden />
+                </button>
+              )}
+            </span>
+          ))}
+          {colors.length < MAX_BODY_COLORS && (
+            <button type="button" className="m-body-add" aria-label={copy.addColor} title={copy.addColor} onClick={addColor}>
+              <Plus size={16} aria-hidden />
+            </button>
+          )}
+        </div>
+        <span className="m-body-colors__ramp" aria-hidden style={{ background: colors.length > 1 ? `linear-gradient(90deg, ${colors.join(", ")})` : colors[0] }} />
+      </div>
+      {colors.length > 1 && (
+        <label className="m-field m-field--select">
+          <span>{copy.gradient}</span>
+          <select value={b.gradient} onChange={(e) => change({ gradient: e.target.value as BodyGradient })}>
+            {BODY_GRADIENTS.map((g) => (
+              <option key={g} value={g}>
+                {copy.gradients[g]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {ranges.map((k) => (
         <label key={k} className="m-field">
           <span>{copy.ranges[k]}</span>
           <input
@@ -536,6 +574,9 @@ function BodySection({
     </section>
   );
 }
+
+/** Colours offered when a stop is added: the body's purple, then a rose, a cyan and a gold. */
+const BODY_SUGGESTIONS = ["#8251ff", "#ff6ad5", "#4fd8ff", "#ffc65c"];
 
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (

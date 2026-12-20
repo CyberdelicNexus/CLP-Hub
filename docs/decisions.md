@@ -7294,6 +7294,157 @@ both.
   battery reach its right edge) and the tall scene cannot be made wide
   without losing the top of the controller.
 
+## D-187 · 2026-12-20 · The mirror's smoke lives: kept between frames, moved by the body and the breath
+
+- The founder, on D-177: the team liked the mirror. Before any story or
+  assets go in, the smoke and aura should feel alive and generative, an
+  interactive shader that answers movement, not a texture revealed through
+  the body. Reference given: a raymarched smoke built from turbulence
+  (layered sine waves whose point is pushed by its own waves, octave by
+  octave), glowing where the march passes close to its folds.
+- **Why it looked revealed.** The old smoke was a pattern drifting across the
+  whole screen with the body as a window onto it: a movement changed which
+  part showed, and nothing in the smoke answered.
+- **Two small textures now carry it from frame to frame** (shaders.ts, 240 px
+  high, half floats):
+  - *Movement:* each new mask is compared with the last; where the outline
+    moved, its speed across the edge (change over slope) is written in, then
+    drifts, spreads and fades.
+  - *Smoke:* each frame starts from the last, carried by that movement, a slow
+    curl of its own (the turn of a noise, so it neither gathers nor thins), a
+    rise, and the breath. It refills where the body is and fades where it is
+    not: slowly inside the reach, quickly beyond it, so a wake follows a
+    movement and the smoke still keeps its distance (D-177's diameter). It
+    also keeps how far its texture has been pushed, so the wisps go with a
+    movement and settle back, and a heat that brightens smoke fresh from one.
+- **The breath moves it.** While the breath fills, the smoke is drawn in
+  towards the light on the heart; while it empties, it is let out. Strongest
+  near the heart.
+- **The look is the reference's technique, written for the body.** Each pixel
+  marches ten steps through a turbulent volume behind it and glows where it
+  passes close to the folds; a thin, uneven veil sits under the wisps so the
+  body is never a flat fill. Only sines of smooth values, so every GPU draws
+  the same thing (D-126; a test guards it). Written from the technique, not
+  copied: Shadertoy code is non-commercial by default.
+- **Four new dials in the Cuerpo tab**, in the address and saved setups like
+  the rest: Estela (`bt`, how long the wake lingers), Remolino (`bw`, its own
+  curl), Respuesta al movimiento (`bm`), Pulso de la respiración (`bb`).
+- **WebGL2 where it exists**; WebGL1 with half-float textures keeps the smoke
+  the same way. Without either, the smoke is drawn where the body is, as
+  before, and the wisps still move. The march costs about 0.6 ms a frame at
+  1280x800 on a laptop RTX 5070 Ti; an integrated GPU may take ten to twenty
+  times that, still within a frame. Phones are not tuned yet.
+- Checked with a moving test feed (the local portrait slid side to side, kept
+  out of the repo) at full dissolve: wakes trail on the side the body left,
+  the wisps stretch with the movement, the in-breath draws them to the heart,
+  no console errors on either WebGL version.
+- Not yet: hands pushing the smoke from the pose model's wrists (Practice
+  Two's groundwork), the aura and outline answering movement, and a full
+  fluid simulation if this proves not to be enough.
+
+## D-188 · 2026-12-20 · The mirror's smoke: fog and veins, a wake instead of a warp, relief, gradients
+
+- The founder, on D-187: keep the new veins (like light through water) but
+  add back the fuzzy, foggy smoke of before, which is the aesthetic of the
+  VR experiences; the movement distorts too much, a trail is better; the
+  breath pull works. At full transition the body looks flat because the face
+  loses its depth: could the light follow the body's volume? And the colour
+  should allow gradients of more than two colours.
+- **Two layers.** *Fog:* the kept smoke itself, born uneven (a grain of its
+  own), carried by the flow, fuzzed by a fine rising noise; being kept, it is
+  what trails behind a movement, and a movement now makes more of it. *Veins:*
+  D-187's luminous folds, mostly on the body. Dials Niebla (`bn`) and Venas
+  (`bv`); Detalle now names the veins' grain.
+- **A wake instead of a warp.** A movement pushes the veins' texture at 30 %
+  of what it did and they settle back faster; the breath still pushes them
+  fully, since its pull towards the heart was liked. The default trail goes
+  from 0.5 to 0.6.
+- **Relief, without a picture.** A first try took the face's relief from the
+  camera image at full size: it printed the person back onto the body, which
+  must not happen once the room has gone. It now comes from the 320 px frame
+  the models already read, as brightness blurred twice on the CPU (a soft blur
+  against a wide one, kept half old so it does not shimmer). Only the form is
+  left: brow, cheekbones, the hollows of the eyes, the arms across the body.
+  The outline, blurred and read as a height, gives the body a rounded shape
+  lit from above and in front, with light at its edges, and the smoke is
+  brighter near the heart. Dial Relieve (`bp`). This is a guess from 2D, not
+  measured depth; see below.
+- **Gradients.** One to four colours (`bc=8251ff-ff6ad5-4fd8ff`; one-colour
+  links made before still read), along the smoke's intensity, the body's
+  height, or the distance from the heart (`bg`), and optionally flowing
+  through the gradient and back (Flujo del color, `bf`, about twenty
+  seconds a cycle at full). The aura and outline take the same colours.
+- Checked with the moving test feed: veins over fog, fog in the wake, the
+  face and arms as soft form without detail, a three-colour gradient from the
+  heart flowing, no console errors.
+- **Measured depth, if this is not enough:** MediaPipe's face landmarker
+  (same 0.10.34 package, about 4 MB, self-hosted) gives 478 face points with
+  depth, enough to light the face as a real surface; a monocular depth model
+  (Depth Anything and the like) would give the whole body's depth, but is
+  tens of megabytes and wants WebGPU. Neither is built.
+
+## D-189 · 2026-12-20 · The mirror's face in real depth
+
+- The founder, on D-188: try real depth. The face landmarker, as proposed.
+- **A third model.** MediaPipe's face landmarker, from the same pinned
+  0.10.34 package, served from this site (`public/models/face_landmarker.task`,
+  3.8 MB), on the GPU with the CPU as fallback, one face, no blendshapes. If
+  it fails to load, everything else carries on with D-188's guess. Like the
+  others it runs in the tab; nothing is recorded or sent.
+- **The face as a surface.** The mesh comes as 478 points and its edges; the
+  triangles are every three points joined to each other (`trianglesFrom`), the
+  normals each point's triangles averaged and turned to the viewer
+  (`faceNormals`), and each point carries less light the nearer it is to the
+  face's outline (`featherFrom`), so the face fades into the body. The points
+  are smoothed half old, half new. A small pass draws the mesh into a
+  texture laid over the camera's image (normal, nearness, feather), with a
+  depth buffer so the nearer side of a turned face wins; the picture reads it
+  over a few texels, weighted by cover, so the eyes and mouth close softly,
+  and lights the face from it: the key light, a soft sheen, and the nearest
+  parts (brow, nose, cheekbones) brightest. Under the same Relieve dial.
+- **The relief moved to the GPU.** D-188 read the small frame back to the CPU
+  each time to blur it; the face model made the cost of that plain. The
+  camera's image now keeps its mipmaps (WebGL2), and the relief reads its
+  small copies (levels 4.5 against 7): the same broad form, nothing leaves
+  the GPU. A first try at level 3 let the face be recognised again; the
+  coarser levels do not. Where the face mesh is, the relief steps back. On
+  WebGL1 the relief is off (no mipmaps of a camera-sized image there) and the
+  face mesh still works.
+- **Cost.** The face model runs on every other detection (about 15 times a
+  second), about 7 ms each on this laptop in a headless browser. That
+  browser's frame rate also moves a lot between runs for reasons outside the
+  page, so a real browser on a target laptop is the measure that counts.
+- Checked with the still test portrait: the face reads as sculpted volume in
+  the smoke (brow, nose, the shape of the smile) without becoming a picture of
+  the person; no console errors.
+- Not yet: lighting the face from the heart's light, or the body below the
+  face from measured depth (that needs a depth model; D-188).
+
+## D-190 · 2026-12-20 · The face is not lit: the smoke is drawn on the head instead
+
+- The founder, on D-189 with their own camera: the textures are better, but
+  the face looks like a 3D plastic thing put on top. The mesh need not show;
+  its coordinates should map the effect round the face instead of laying it
+  flat.
+- **Nothing lights the face any more.** D-189's sheen, nearness glow and face
+  normals are gone; the body keeps D-188's soft volume from its outline.
+- **The smoke is drawn from the head's own places.** Each face point gets its
+  place on the head (`faceFrame`): x from one eye's outer corner to the
+  other's, y from forehead to chin, z into the head, in units of the eyes'
+  distance, so it is the same place however the head turns or tilts (tested
+  with a turned face). The face pass writes those places into its texture.
+  On the face, the veins' march starts at the point's place on the head and
+  runs along the line of sight in the head's axes, and the fog's grain is
+  read from the same places; off it, both are the body's as before, and the
+  two cross-fade over the face's feathered edge. So on the face the wisps
+  curve with it and turn with the head.
+- **Eyes and mouth closed over** (`FACE_OPENINGS`, fanned from each loop's
+  first point): the mesh leaves them open, and the smoke changed pattern at
+  their rims, drawing small boxes.
+- Checked with the still test portrait: no mask and no boxes, the veins
+  following the face's curves; no console errors. A turning head cannot be
+  checked with a still or sliding picture; it needs a real camera.
+
 ## D-191 · 2026-12-20 · Equipment pages follow the revised guide: strap charging, the controllers picture, no pickup booking
 
 - The founder sent a revised "Preparación y devolución" guide (charging
@@ -7324,6 +7475,48 @@ both.
   is placed on top in the box, beside clip 18.
 - Both pages exist only in Spanish (no Galician version in the database), so
   there was nothing to carry over to Galician.
+
+## D-192 · 2026-12-20 · No face mesh: the smoke curves round the head as a whole
+
+- The founder, on D-190 with their own camera: it works, but the face still
+  carries an outline that reads as a mask. The aim was only to use the face's
+  position for the effect's coordinates, without any mesh; if the mask feeling
+  cannot go, the face tracker should not be used at all.
+- **The face mesh is gone.** No face pass, no face texture, no triangles,
+  feather or closed openings (`trianglesFrom`, `featherFrom`,
+  `closeOpenings`, `FACE_OPENINGS` and `faceFrame` removed with their tests).
+  Anything drawn from a per-pixel face region has an edge somewhere, and that
+  edge is what read as a mask.
+- **What the face tracker still gives: the head as a whole.** From four of its
+  points (the eyes' outer corners, forehead, chin) `headPose` takes the head's
+  centre, its size (the eyes' distance) and its axes; `headTurn` gives the
+  turn back from the mirrored view into the head's axes, for the shader. The
+  frame loop eases towards each new reading (about 0.12 s) and the head
+  fades out half a second after the face is lost.
+- **One smoke, bent near the head.** The picture treats the head as a soft
+  rounded shape (about 1.05 × 1.4 eye distances across and high), turned as
+  the head is turned, and shifts where the veins and the fog's grain are read
+  from, as if they lay on it: towards its rim they come from further round, so
+  they curve. The shift fades to nothing smoothly with distance from the head
+  and is the same smoke everywhere (one march, no second pattern), so there is
+  no edge and nothing changes pattern at any line.
+- Checked with the still and sliding test portraits: no outline on the face,
+  the veins running continuously from body to head; no console errors; an
+  exaggerated version confirmed the shape sits on the head at its size. A
+  turning head still needs a real camera.
+- If the founder still feels a mask, the next step is to remove the face
+  tracker and its model file entirely; nothing else depends on it.
+
+## D-193 · 2026-12-20 · The breathing mirror lives at /meditate/mirror
+
+- The founder asked for the mirror to be at `/meditate/mirror`. The page,
+  its camera-only headers (CSP `connect-src 'self'`, camera allowed, microphone
+  not) and the language switch's way back all moved with it (`MIRROR_PATH`).
+- `/meditate/espejo` was already live, unlisted, so it redirects to the new
+  address (a temporary 307, so it can still change), keeping the settings in
+  its query. The language switch's `desde=espejo` value stays as it was.
+- The page itself is still unlisted and Spanish first; only its address is
+  in English, as asked.
 
 ## Open questions for researchers
 

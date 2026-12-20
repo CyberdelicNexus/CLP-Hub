@@ -11,6 +11,12 @@ const nextConfig: NextConfig = {
     // visibly at the default 75.
     qualities: [75, 90],
   },
+  async redirects() {
+    return [
+      // The breathing mirror's first address (D-193): links already shared still arrive, settings and all.
+      { source: "/meditate/espejo", destination: "/meditate/mirror", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {
@@ -18,7 +24,7 @@ const nextConfig: NextConfig = {
         // connect to this site only, so no script on it (the pose model's
         // library included) can send anything elsewhere; and only this site
         // may ask for the camera.
-        source: "/meditate/espejo",
+        source: "/meditate/mirror",
         headers: [
           { key: "Content-Security-Policy", value: "connect-src 'self'" },
           { key: "Permissions-Policy", value: "camera=(self), microphone=()" },
