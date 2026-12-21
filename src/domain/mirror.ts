@@ -311,7 +311,12 @@ export type VeinTexture = (typeof VEIN_TEXTURES)[number];
 export const BLEND_MODES = ["screen", "add", "lighten", "overlay", "difference", "exclusion"] as const;
 export type BlendMode = (typeof BLEND_MODES)[number];
 
-export const BODY_DEFAULTS: BodySettings = {
+/**
+ * What a link's body settings are written against (D-200): the starting look
+ * before Cosmic. Frozen, because a link only carries what differs from it;
+ * changing it would quietly change every address and saved setup already made.
+ */
+export const BODY_LINK_BASE: BodySettings = {
   keep: 0.03,
   reach: 0.4,
   density: 1,
@@ -336,6 +341,31 @@ export const BODY_DEFAULTS: BodySettings = {
   veinBlend: "screen",
   auraBlend: "screen",
   outlineBlend: "screen",
+};
+
+/**
+ * The body the mirror opens with: the Cosmic preset (D-200). An address with
+ * no body settings in it opens this; anything else is read against
+ * `BODY_LINK_BASE`, so older links keep their look.
+ */
+export const BODY_DEFAULTS: BodySettings = {
+  ...BODY_LINK_BASE,
+  keep: 0,
+  reach: 0.8,
+  density: 1.55,
+  fog: 0.7,
+  veins: 0.1,
+  detail: 0.85,
+  depth: 0.6,
+  speed: 0.1,
+  aura: 0.15,
+  outline: 0,
+  trail: 1,
+  swirl: 0,
+  motion: 0.85,
+  breath: 1.3,
+  flow: 0.7,
+  colors: ["#8251ff", "#1c4a5e", "#0c1740"],
 };
 
 export const BODY_RANGES = {
@@ -381,19 +411,42 @@ const BLEND_KEYS = Object.keys(BLEND_PARAMS) as (keyof typeof BLEND_PARAMS)[];
 const BODY_HEX = /^#[0-9a-f]{6}$/;
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
-/** Writes what differs from the defaults into `q`. */
+const BODY_PARAM_NAMES: readonly string[] = [
+  ...Object.values(BODY_PARAMS),
+  BODY_COLOR_PARAM,
+  BODY_GRADIENT_PARAM,
+  AURA_COLOR_PARAM,
+  OUTLINE_COLOR_PARAM,
+  FOG_TEXTURE_PARAM,
+  VEIN_TEXTURE_PARAM,
+  ...Object.values(BLEND_PARAMS),
+];
+
+/** What differs from `base`, as address parameters. */
+function bodyDiff(body: BodySettings, base: BodySettings): [string, string][] {
+  const out: [string, string][] = [];
+  const hexes = (cs: string[]) => cs.map((c) => c.slice(1)).join("-");
+  for (const key of BODY_RANGE_KEYS) if (body[key] !== base[key]) out.push([BODY_PARAMS[key], String(round3(body[key]))]);
+  if (hexes(body.colors) !== hexes(base.colors)) out.push([BODY_COLOR_PARAM, hexes(body.colors)]);
+  if (body.gradient !== base.gradient) out.push([BODY_GRADIENT_PARAM, body.gradient]);
+  if (hexes(body.auraColors) !== hexes(base.auraColors)) out.push([AURA_COLOR_PARAM, hexes(body.auraColors)]);
+  if (hexes(body.outlineColors) !== hexes(base.outlineColors)) out.push([OUTLINE_COLOR_PARAM, hexes(body.outlineColors)]);
+  if (body.fogTexture !== base.fogTexture) out.push([FOG_TEXTURE_PARAM, body.fogTexture]);
+  if (body.veinTexture !== base.veinTexture) out.push([VEIN_TEXTURE_PARAM, body.veinTexture]);
+  for (const key of BLEND_KEYS) if (body[key] !== base[key]) out.push([BLEND_PARAMS[key], body[key]]);
+  return out;
+}
+
+/**
+ * Writes the body into `q` (D-200): nothing for the opening look (Cosmic);
+ * otherwise what differs from `BODY_LINK_BASE`, as every link before it did.
+ * A body equal to that base still writes one setting, so it is not read as Cosmic.
+ */
 export function bodyToSearch(body: BodySettings, q: URLSearchParams) {
-  for (const key of BODY_RANGE_KEYS) {
-    if (body[key] !== BODY_DEFAULTS[key]) q.set(BODY_PARAMS[key], String(round3(body[key])));
-  }
-  const colors = body.colors.map((c) => c.slice(1)).join("-");
-  if (colors !== BODY_DEFAULTS.colors.map((c) => c.slice(1)).join("-")) q.set(BODY_COLOR_PARAM, colors);
-  if (body.gradient !== BODY_DEFAULTS.gradient) q.set(BODY_GRADIENT_PARAM, body.gradient);
-  if (body.auraColors.length) q.set(AURA_COLOR_PARAM, body.auraColors.map((c) => c.slice(1)).join("-"));
-  if (body.outlineColors.length) q.set(OUTLINE_COLOR_PARAM, body.outlineColors.map((c) => c.slice(1)).join("-"));
-  if (body.fogTexture !== BODY_DEFAULTS.fogTexture) q.set(FOG_TEXTURE_PARAM, body.fogTexture);
-  if (body.veinTexture !== BODY_DEFAULTS.veinTexture) q.set(VEIN_TEXTURE_PARAM, body.veinTexture);
-  for (const key of BLEND_KEYS) if (body[key] !== BODY_DEFAULTS[key]) q.set(BLEND_PARAMS[key], body[key]);
+  if (bodyDiff(body, BODY_DEFAULTS).length === 0) return;
+  const diff = bodyDiff(body, BODY_LINK_BASE);
+  if (diff.length === 0) diff.push([BODY_PARAMS.keep, String(round3(body.keep))]);
+  for (const [name, value] of diff) q.set(name, value);
 }
 
 /** "8251ff-ff6ad5": up to four colours; anything that is not one is left out. */
@@ -405,9 +458,17 @@ function colorsFrom(raw: string | null): string[] {
     .slice(0, MAX_BODY_COLORS);
 }
 
-/** Reads what `bodyToSearch` wrote; anything missing or out of range is the default. */
+/**
+ * Reads what `bodyToSearch` wrote. No body settings at all: the opening look.
+ * Otherwise anything missing is `BODY_LINK_BASE`'s, and anything out of range
+ * is held to the range or left at that base.
+ */
 export function parseBody(q: URLSearchParams): BodySettings {
-  const body: BodySettings = { ...BODY_DEFAULTS, colors: [...BODY_DEFAULTS.colors], auraColors: [], outlineColors: [] };
+  if (!BODY_PARAM_NAMES.some((name) => q.has(name))) {
+    return { ...BODY_DEFAULTS, colors: [...BODY_DEFAULTS.colors], auraColors: [...BODY_DEFAULTS.auraColors], outlineColors: [...BODY_DEFAULTS.outlineColors] };
+  }
+  const base = BODY_LINK_BASE;
+  const body: BodySettings = { ...base, colors: [...base.colors], auraColors: [], outlineColors: [] };
   for (const key of BODY_RANGE_KEYS) {
     const raw = q.get(BODY_PARAMS[key]);
     const v = raw === null ? NaN : Number(raw);

@@ -15,6 +15,7 @@ import {
 import { PUBLIC_LOCALES } from "@/domain/locale";
 import {
   BODY_DEFAULTS,
+  BODY_LINK_BASE,
   BODY_DIAL_GROUPS,
   BODY_PRESETS,
   BODY_RANGE_KEYS,
@@ -259,8 +260,9 @@ describe("the breathing mirror (D-177)", () => {
     // Out of range or nonsense falls back, or is held to the range.
     const odd = parseSettings(new URLSearchParams("br=7&bd=abc&bc=zzzzzz"));
     expect(odd.body.reach).toBe(BODY_RANGES.reach.max);
-    expect(odd.body.density).toBe(BODY_DEFAULTS.density);
-    expect(odd.body.colors).toEqual(BODY_DEFAULTS.colors);
+    // Read against the base every link is written against (D-200).
+    expect(odd.body.density).toBe(BODY_LINK_BASE.density);
+    expect(odd.body.colors).toEqual(BODY_LINK_BASE.colors);
   });
 
   it("carries a gradient of up to four colours, and still reads the one-colour links made before", () => {
@@ -316,8 +318,10 @@ describe("the breathing mirror (D-177)", () => {
     for (const preset of BODY_PRESETS) {
       expect(preset.name.trim()).not.toBe("");
       const body = parseSettings(new URLSearchParams(preset.search)).body;
-      expect(body).not.toEqual(BODY_DEFAULTS);
+      expect(body).not.toEqual(BODY_LINK_BASE);
     }
+    const bodies = BODY_PRESETS.map((p) => JSON.stringify(parseSettings(new URLSearchParams(p.search)).body));
+    expect(new Set(bodies).size).toBe(BODY_PRESETS.length);
     expect(new Set(BODY_PRESETS.map((p) => p.name)).size).toBe(BODY_PRESETS.length);
   });
 
@@ -334,6 +338,24 @@ describe("the breathing mirror (D-177)", () => {
     const lit = parseSettings(new URLSearchParams(warm.search));
     expect(lit.palette).toBe("custom");
     expect(lit.colors).toEqual({ light: "#f9ba71", a: "#ff8c60", b: "#c454a0" });
+  });
+
+  it("opens as Cosmic, and every older link keeps its look (D-200)", () => {
+    const cosmic = BODY_PRESETS.find((p) => p.name === "Cosmic")!;
+    expect(parseSettings(new URLSearchParams(cosmic.search)).body).toEqual(BODY_DEFAULTS);
+    expect(DEFAULT_SETTINGS.body).toEqual(BODY_DEFAULTS);
+    // A plain address is Cosmic, and Cosmic writes nothing.
+    expect(parseSettings(new URLSearchParams("m=3")).body).toEqual(BODY_DEFAULTS);
+    expect(toSearch({ ...DEFAULT_SETTINGS, minutes: 3 })).toBe("?m=3");
+    // A link made before reads what it left out from the old start, as it always did.
+    const old = parseSettings(new URLSearchParams("bd=1.5&bx=0.85&bs=0.4")).body;
+    expect(old).toEqual({ ...BODY_LINK_BASE, density: 1.5, detail: 0.85, speed: 0.4 });
+    // The old start itself still has an address of its own, not read as Cosmic.
+    const back = parseSettings(new URLSearchParams(toSearch({ ...DEFAULT_SETTINGS, body: BODY_LINK_BASE })));
+    expect(back.body).toEqual(BODY_LINK_BASE);
+    // Cosmic with one dial moved goes and comes back whole.
+    const moved = { ...DEFAULT_SETTINGS, body: { ...BODY_DEFAULTS, aura: 1.2 } };
+    expect(parseSettings(new URLSearchParams(toSearch(moved))).body).toEqual(moved.body);
   });
 
   it("carries the living smoke's dials too, each under its own name", () => {

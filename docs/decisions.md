@@ -7683,6 +7683,30 @@ just above the controls, on a phone too, with the seconds above the word.
 - Checked at 1280 × 800 and 390 × 844, on both pages, with the panel open on
   the phone: no line, no count, the seconds above the word, no page errors.
 
+## D-200 · 2026-12-21 · The mirror opens as Cosmic; older links keep their look
+
+The founder asked for the mirror to open with the Cosmic preset's body.
+
+- `BODY_DEFAULTS` is now Cosmic's body: a plain `/meditate/mirror`, and the
+  Cuerpo tab's reset, give Cosmic, and its chip shows as chosen. Only the
+  body changes: the light, the breathing, the words and the music start as
+  before (the founder's saved Cosmic also turned the words and seconds off
+  and chose other music; those were left out, as the preset leaves them).
+- **Links do not move with the default.** An address carries only the body
+  settings that differ from a base, so changing the base would quietly
+  change every link already shared and every saved setup. The old starting
+  look is kept, frozen, as `BODY_LINK_BASE`, and every address is still
+  written and read against it. The one new rule: an address with no body
+  setting at all is Cosmic, and Cosmic writes none. A body equal to the old
+  base still writes one setting so it is not taken for Cosmic. The five
+  presets are unchanged.
+- Tests hold it: Cosmic is the default and writes nothing; a plain address
+  reads as Cosmic; an old-style link reads its missing settings from the old
+  base; the old base and a tuned Cosmic both go and come back whole.
+- Vitest's intermittent start-up crash ("reading 'config'") hit every file,
+  even a bare one, for a stretch; the `vmThreads` pool ran the full suite
+  meanwhile. The project's test settings were not changed.
+
 ## Open questions for researchers
 
 - D-136: the AnumaXR download link and unlock code for messages 24 and 25 —
